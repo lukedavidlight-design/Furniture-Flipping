@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flip Ledger — Furniture Reselling</title>
+<meta name="description" content="Furniture flipping business tracker — pieces, supplies, and profit.">
+<meta name="theme-color" content="#1D5FD1">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Flip Ledger">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F5F7FA; --card:#FFFFFF; --ink:#16233A; --muted:#5B6B84; --line:#DFE6F0;
+  --blue:#1D5FD1; --blue-dark:#164AA6; --blue-tint:#EAF1FD;
+  --green:#177E4D; --green-tint:#E7F5EC;
+  --red:#C0392B; --red-tint:#FBEAE7;
+  --amber:#B26A00; --amber-tint:#FFF3DE;
+  --serif:'Fraunces',Georgia,serif;
+  --sans:'Space Grotesk',system-ui,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --r:16px; --r-sm:10px;
+  --shadow:0 1px 2px rgba(22,35,58,.04);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--paper)}
+body{font-family:var(--sans);color:var(--ink);background:var(--paper);min-height:100vh;font-size:15px;line-height:1.45}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+img{display:block}
+.wrap{max-width:680px;margin:0 auto;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
+
+/* ---------- Tabs ---------- */
+nav.tabs{display:flex;gap:6px;background:#EBEFF5;border:1px solid var(--line);border-radius:12px;padding:4px;margin:calc(14px + env(safe-area-inset-top)) 0 16px;position:sticky;top:8px;z-index:30;backdrop-filter:blur(6px)}
+nav.tabs button{flex:1;padding:9px 4px;border-radius:9px;font-family:var(--mono);font-size:12px;font-weight:500;letter-spacing:.06em;color:var(--muted);transition:background .15s,color .15s}
+nav.tabs button.active{background:var(--card);color:var(--blue);font-weight:600;box-shadow:var(--shadow)}
+
+/* ---------- Cards / general ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.mono{font-family:var(--mono)}
+.eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.pos{color:var(--green)} .neg{color:var(--red)}
+
+/* ---------- Overview ---------- */
+.periodbar{display:flex;gap:6px;margin-bottom:14px}
+.periodbar button{flex:1;font-family:var(--mono);font-size:11.5px;padding:8px 4px;border:1px solid var(--line);background:var(--card);border-radius:9px;color:var(--muted)}
+.periodbar button.active{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+.hero{padding:22px 20px;margin-bottom:14px;cursor:pointer;position:relative;overflow:hidden}
+.hero .eyebrow{margin-bottom:6px}
+.hero .big{font-family:var(--sans);font-weight:700;font-size:40px;letter-spacing:-.02em;line-height:1.05}
+.hero .arrow{font-size:16px;vertical-align:middle}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.tile{padding:15px 16px;text-align:left;transition:transform .1s}
+.tile:active{transform:scale(.97)}
+.tile .eyebrow{margin-bottom:6px}
+.tile .val{font-family:var(--sans);font-weight:700;font-size:22px;letter-spacing:-.01em}
+.section-h{display:flex;align-items:center;justify-content:space-between;margin:20px 2px 10px}
+.section-h h2{font-family:var(--serif);font-size:18px;font-weight:600}
+.toggle2{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.toggle2 button{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;padding:6px 11px;color:var(--muted);background:var(--card)}
+.toggle2 button.active{background:var(--blue-tint);color:var(--blue);font-weight:600}
+.ranklist{overflow:hidden}
+.rankrow{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.rankrow:last-child{border-bottom:none}
+.rankrow .name{font-family:var(--serif);font-weight:600;font-size:15px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rankrow .count{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.rankrow .amt{font-family:var(--mono);font-size:13.5px;font-weight:600}
+.recentrow{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}
+.recentrow::-webkit-scrollbar{display:none}
+.recent{flex:0 0 128px;padding:0;overflow:hidden;text-align:left}
+.recent .ph{width:100%;height:86px;background:var(--blue-tint);object-fit:cover}
+.recent .ph.empty{display:flex;align-items:center;justify-content:center;color:var(--blue);font-family:var(--serif);font-size:22px}
+.recent .in{padding:8px 10px 10px}
+.recent .nm{font-family:var(--serif);font-weight:600;font-size:13px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.recent .st{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;margin-top:4px}
+.exportbtn{width:100%;margin-top:18px;padding:13px;border:1.5px dashed var(--blue);border-radius:12px;color:var(--blue);font-family:var(--mono);font-size:12.5px;font-weight:600;letter-spacing:.06em;background:var(--blue-tint)}
+
+/* ---------- Pieces list ---------- */
+.searchbar{display:flex;align-items:center;gap:9px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin-bottom:10px;box-shadow:var(--shadow)}
+.searchbar input{border:none;outline:none;flex:1;background:transparent;font-size:15px}
+.searchbar svg{flex:none;color:var(--muted)}
+.chips{display:flex;gap:7px;margin-bottom:14px}
+.chips button{font-family:var(--mono);font-size:11.5px;padding:7px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--muted)}
+.chips button.active{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.piecelist{display:flex;flex-direction:column;gap:10px}
+.swipewrap{position:relative;border-radius:var(--r);overflow:hidden}
+.swipeactions{position:absolute;inset:0;display:flex;justify-content:flex-end;border-radius:var(--r);overflow:hidden}
+.swipeactions button{width:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;font-family:var(--mono);font-size:9.5px;letter-spacing:.05em}
+.swipeactions .sold{background:var(--green)}
+.swipeactions .del{background:var(--red)}
+.piecerow{position:relative;display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);transition:transform .18s ease;touch-action:pan-y;width:100%;text-align:left}
+.piecerow .thumb{width:52px;height:52px;border-radius:var(--r-sm);object-fit:cover;background:var(--blue-tint);flex:none}
+.piecerow .thumb.empty{display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:19px;color:var(--blue)}
+.piecerow .mid{flex:1;min-width:0}
+.piecerow .nm{font-family:var(--serif);font-weight:600;font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.piecerow .meta{font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.piecerow .right{text-align:right;flex:none}
+.piecerow .money{font-family:var(--mono);font-size:13px;font-weight:600}
+.pill{display:inline-block;font-family:var(--mono);font-size:9px;letter-spacing:.09em;text-transform:uppercase;font-weight:600;padding:3px 8px;border-radius:5px;margin-top:4px}
+.pill.stock{background:var(--amber-tint);color:var(--amber)}
+.pill.sold{background:var(--green-tint);color:var(--green)}
+.emptystate{text-align:center;padding:44px 20px;color:var(--muted)}
+.emptystate .big{font-family:var(--serif);font-size:19px;color:var(--ink);margin-bottom:6px}
+.emptystate p{font-size:13.5px}
+
+/* ---------- FAB ---------- */
+.fab{position:fixed;right:18px;bottom:calc(22px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;background:var(--blue);color:#fff;font-size:28px;font-weight:500;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(29,95,209,.4);z-index:40;line-height:1}
+.fab:active{background:var(--blue-dark)}
+
+/* ---------- Detail ---------- */
+.backbar{display:flex;align-items:center;gap:8px;margin:4px 0 14px}
+.backbar button{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;color:var(--blue);font-weight:600;padding:6px 10px 6px 0}
+.dt-head{padding:18px;margin-bottom:12px}
+.dt-head h2{font-family:var(--serif);font-size:23px;font-weight:600;line-height:1.2}
+.dt-head .meta{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:5px}
+.kv{padding:4px 0}
+.kv .row{display:flex;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);font-size:13.5px}
+.kv .row:last-child{border-bottom:none}
+.kv .k{color:var(--muted)}
+.kv .v{font-family:var(--mono);font-weight:500}
+.kv .row.total .k{color:var(--ink);font-weight:700}
+.kv .row.total .v{font-weight:600}
+.kv .row.profit{background:var(--green-tint)}
+.kv .row.profit.neg-row{background:var(--red-tint)}
+.dt-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
+.btn{padding:12px;border-radius:11px;font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.04em;text-align:center}
+.btn.primary{background:var(--blue);color:#fff}
+.btn.primary:active{background:var(--blue-dark)}
+.btn.ghost{background:var(--card);border:1px solid var(--line);color:var(--ink)}
+.btn.danger{background:var(--card);border:1px solid var(--red);color:var(--red)}
+.btn.green{background:var(--green);color:#fff}
+.btn.wide{grid-column:1/-1}
+.photosec{margin:14px 0}
+.photogrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:8px}
+.photogrid .cell{position:relative;border-radius:var(--r-sm);overflow:hidden;aspect-ratio:1;border:1px solid var(--line)}
+.photogrid img{width:100%;height:100%;object-fit:cover}
+.photogrid .rm{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;background:rgba(22,35,58,.72);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center}
+.addphoto{aspect-ratio:1;border:1.5px dashed var(--line);border-radius:var(--r-sm);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--blue);font-family:var(--mono);font-size:10px;background:var(--card);width:100%}
+.addphoto span{font-size:19px;line-height:1}
+.histlist .row{display:flex;justify-content:space-between;padding:9px 16px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12.5px}
+.histlist .row:last-child{border-bottom:none}
+.notesbox{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:88px;resize:vertical;background:var(--card);font-size:14px;line-height:1.5}
+.notesbox:focus{outline:2px solid var(--blue);outline-offset:-1px;border-color:var(--blue)}
+
+/* ---------- Form ---------- */
+.formcard{padding:18px;display:flex;flex-direction:column;gap:15px}
+.field label{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:#FBFCFE;font-size:15px}
+.field input:focus,.field textarea:focus{outline:2px solid var(--blue);outline-offset:-1px;border-color:var(--blue)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.matrow{display:flex;gap:8px;margin-bottom:8px}
+.matrow input.mname{flex:1}
+.matrow input.mamt{width:96px}
+.matrow .rmmat{width:38px;border-radius:10px;border:1px solid var(--line);color:var(--red);font-size:16px;flex:none}
+.addline{font-family:var(--mono);font-size:11.5px;color:var(--blue);font-weight:600;padding:7px 0}
+.formfoot{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+fieldset{border:none}
+legend{font-family:var(--serif);font-size:16px;font-weight:600;margin-bottom:10px}
+
+/* ---------- Supplies ---------- */
+.supplyrow{display:flex;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line)}
+.supplyrow:last-child{border-bottom:none}
+.supplyrow .nm{flex:1;font-family:var(--serif);font-weight:600;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.supplyrow .dt{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.supplyrow .amt{font-family:var(--mono);font-size:13.5px;font-weight:600}
+.supplyrow .rm{color:var(--red);font-size:17px;padding:4px 2px 4px 8px}
+
+/* ---------- Modal ---------- */
+.overlay{position:fixed;inset:0;background:rgba(22,35,58,.44);display:flex;align-items:flex-end;justify-content:center;z-index:100;padding:0}
+@media(min-width:560px){.overlay{align-items:center;padding:20px}}
+.modal{background:var(--card);border-radius:20px 20px 0 0;width:100%;max-width:560px;max-height:82vh;display:flex;flex-direction:column;animation:slideup .22s ease}
+@media(min-width:560px){.modal{border-radius:20px}}
+@keyframes slideup{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.modal .mh{padding:18px 20px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.modal .mh h3{font-family:var(--serif);font-size:18px;font-weight:600}
+.modal .mh .x{font-size:20px;color:var(--muted);padding:2px 6px}
+.modal .mb{padding:14px 20px;overflow-y:auto}
+.modal .mf{padding:12px 20px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;gap:10px}
+.modal .mf .btn{flex:1}
+.bd-row{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:11px 2px;border-bottom:1px solid var(--line)}
+.bd-row:last-child{border-bottom:none}
+.bd-row .nm{flex:1;min-width:0;font-family:var(--serif);font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bd-row .sub{display:block;font-family:var(--mono);font-size:10px;color:var(--muted);font-weight:400;margin-top:2px}
+.bd-row .amt{font-family:var(--mono);font-size:13px;font-weight:600;flex:none}
+.modal p.msg{font-size:14.5px;line-height:1.5;color:var(--ink)}
+
+/* ---------- Toast ---------- */
+.toast{position:fixed;left:50%;bottom:calc(94px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(8px);background:var(--ink);color:#fff;font-family:var(--mono);font-size:12px;padding:10px 16px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:200;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%)}
+
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="tabs" id="tabs">
+    <button data-tab="overview" class="active">OVERVIEW</button>
+    <button data-tab="pieces">PIECES</button>
+    <button data-tab="supplies">SUPPLIES</button>
+  </nav>
+
+  <main>
+    <section id="view-overview"></section>
+    <section id="view-pieces" class="hidden"></section>
+    <section id="view-supplies" class="hidden"></section>
+    <section id="view-detail" class="hidden"></section>
+    <section id="view-form" class="hidden"></section>
+  </main>
+</div>
+
+<button class="fab hidden" id="fab" aria-label="Add a piece">+</button>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= Storage (IndexedDB) ================= */
+const DB_NAME='flip-ledger', DB_VER=1;
+let _db=null;
+function openDB(){
+  return new Promise((res,rej)=>{
+    const r=indexedDB.open(DB_NAME,DB_VER);
+    r.onupgradeneeded=()=>{
+      const d=r.result;
+      if(!d.objectStoreNames.contains('pieces'))d.createObjectStore('pieces',{keyPath:'id'});
+      if(!d.objectStoreNames.contains('supplies'))d.createObjectStore('supplies',{keyPath:'id'});
+    };
+    r.onsuccess=()=>{_db=r.result;res(_db)};
+    r.onerror=()=>rej(r.error);
+  });
+}
+function dbAll(store){return new Promise((res,rej)=>{const t=_db.transaction(store).objectStore(store).getAll();t.onsuccess=()=>res(t.result||[]);t.onerror=()=>rej(t.error)})}
+function dbPut(store,obj){return new Promise((res,rej)=>{const t=_db.transaction(store,'readwrite').objectStore(store).put(obj);t.onsuccess=()=>res();t.onerror=()=>rej(t.error)})}
+function dbDel(store,id){return new Promise((res,rej)=>{const t=_db.transaction(store,'readwrite').objectStore(store).delete(id);t.onsuccess=()=>res();t.onerror=()=>rej(t.error)})}
+
+/* ================= State ================= */
+let pieces=[],supplies=[];
+let tab='overview',period='all',customFrom='',customTo='',rankMode='category',pieceFilter='all',searchQ='';
+let detailId=null,editingId=null,returnTo='pieces';
+
+/* ================= Helpers ================= */
+const $=(s,el=document)=>el.querySelector(s);
+const $$=(s,el=document)=>[...el.querySelectorAll(s)];
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const fmt$=n=>(n<0?'−':'')+new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:Math.abs(n)%1?2:0}).format(Math.abs(n||0));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtDate=s=>{if(!s)return'—';const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})};
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2200)}
+
+function inPeriod(dateStr){
+  if(period==='all')return true;
+  if(!dateStr)return false;
+  if(period==='custom'){
+    if(customFrom&&dateStr<customFrom)return false;
+    if(customTo&&dateStr>customTo)return false;
+    return true;
+  }
+  const now=new Date();const[y,m]=dateStr.split('-').map(Number);
+  if(period==='year')return y===now.getFullYear();
+  return y===now.getFullYear()&&m===now.getMonth()+1;
+}
+const daysBetween=(a,b)=>Math.max(0,Math.round((new Date(b)-new Date(a))/86400000));
+
+/* ================= Accounting ================= */
+const matTotal=p=>(p.materials||[]).reduce((s,m)=>s+num(m.amount),0);
+const fullCost=p=>num(p.purchasePrice)+matTotal(p)+num(p.miscExpenses);
+const fullProfit=p=>num(p.salePrice)-fullCost(p);           // per-piece only (materials included)
+const cashProfit=p=>num(p.salePrice)-num(p.purchasePrice);  // dashboard-level (no double count)
+const hoursOf=p=>num(p.laborHours)+num(p.driveTime)/60;
+const thumbOf=p=>(p.afterPhotos&&p.afterPhotos[0])||(p.beforePhotos&&p.beforePhotos[0])||null;
+
+function stats(){
+  const sold=pieces.filter(p=>p.status==='sold'&&inPeriod(p.saleDate));
+  const bought=pieces.filter(p=>inPeriod(p.purchaseDate));
+  const sup=supplies.filter(s=>inPeriod(s.date));
+  const revenue=sold.reduce((s,p)=>s+num(p.salePrice),0);
+  const furniture=bought.reduce((s,p)=>s+num(p.purchasePrice),0);
+  const supTotal=sup.reduce((s,x)=>s+num(x.amount),0);
+  const inv=pieces.filter(p=>p.status!=='sold'&&inPeriod(p.purchaseDate));
+  const invTotal=inv.reduce((s,p)=>s+num(p.purchasePrice),0);
+  const realized=sold.reduce((s,p)=>s+cashProfit(p),0);
+  const withDates=sold.filter(p=>p.purchaseDate&&p.saleDate);
+  const avgDays=withDates.length?withDates.reduce((s,p)=>s+daysBetween(p.purchaseDate,p.saleDate),0)/withDates.length:null;
+  const hrs=sold.reduce((s,p)=>s+hoursOf(p),0);
+  const pph=hrs>0?realized/hrs:null;
+  return{sold,bought,sup,inv,revenue,furniture,supTotal,invTotal,realized,avgDays,hrs,pph,net:revenue-furniture-supTotal};
+}
+
+/* ================= Tabs / routing ================= */
+$('#tabs').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  showTab(b.dataset.tab);
+});
+function showTab(t){
+  tab=t;detailId=null;editingId=null;
+  $$('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
+  ['overview','pieces','supplies','detail','form'].forEach(v=>$('#view-'+v).classList.toggle('hidden',v!==t));
+  $('#fab').classList.toggle('hidden',t!=='pieces');
+  render();
+  window.scrollTo({top:0});
+}
+function showDetail(id,from){
+  if(from)returnTo=from;else returnTo=tab==='overview'?'overview':'pieces';
+  detailId=id;
+  ['overview','pieces','supplies','form'].forEach(v=>$('#view-'+v).classList.add('hidden'));
+  $('#view-detail').classList.remove('hidden');
+  $('#fab').classList.add('hidden');
+  renderDetail();window.scrollTo({top:0});
+}
+function showForm(id){
+  editingId=id||null;
+  ['overview','pieces','supplies','detail'].forEach(v=>$('#view-'+v).classList.add('hidden'));
+  $('#view-form').classList.remove('hidden');
+  $('#fab').classList.add('hidden');
+  renderForm();window.scrollTo({top:0});
+}
+
+/* ================= Modal system (no native dialogs) ================= */
+function openModal({title,bodyHTML,actions=[],onOpen}){
+  const ov=document.createElement('div');ov.className='overlay';
+  ov.innerHTML=`<div class="modal" role="dialog" aria-modal="true">
+    <div class="mh"><h3>${esc(title)}</h3><button class="x" aria-label="Close">✕</button></div>
+    <div class="mb">${bodyHTML}</div>
+    ${actions.length?`<div class="mf">${actions.map((a,i)=>`<button class="btn ${a.style||'ghost'}" data-act="${i}">${esc(a.label)}</button>`).join('')}</div>`:''}
+  </div>`;
+  const close=()=>ov.remove();
+  ov.addEventListener('click',e=>{if(e.target===ov)close()});
+  $('.x',ov).addEventListener('click',close);
+  actions.forEach((a,i)=>{$(`[data-act="${i}"]`,ov).addEventListener('click',()=>{const r=a.onClick?a.onClick(ov):true;if(r!==false)close()})});
+  document.body.appendChild(ov);
+  if(onOpen)onOpen(ov);
+  return{el:ov,close};
+}
+function uiConfirm(title,msg,confirmLabel='Delete'){
+  return new Promise(res=>{
+    openModal({title,bodyHTML:`<p class="msg">${esc(msg)}</p>`,actions:[
+      {label:'Cancel',style:'ghost',onClick:()=>{res(false)}},
+      {label:confirmLabel,style:'danger',onClick:()=>{res(true)}}
+    ]});
+  });
+}
+
+/* ================= Overview ================= */
+function renderOverview(){
+  const s=stats();
+  const up=s.net>=0;
+  const periodLabel=period==='custom'
+    ?`${customFrom?fmtDate(customFrom):'Start'} – ${customTo?fmtDate(customTo):'Now'}`
+    :{all:'All time',month:'This month',year:'This year'}[period];
+  const tiles=[
+    {k:'revenue',label:'Revenue',val:fmt$(s.revenue)},
+    {k:'furniture',label:'Furniture',val:fmt$(s.furniture)},
+    {k:'supplies',label:'Supplies',val:fmt$(s.supTotal)},
+    {k:'inventory',label:'Inventory',val:fmt$(s.invTotal)},
+    {k:'realized',label:'Realized Profit',val:fmt$(s.realized),cls:s.realized>=0?'pos':'neg'},
+    {k:'avgdays',label:'Avg. Time to Sell',val:s.avgDays==null?'—':Math.round(s.avgDays)+'d'},
+    {k:'pph',label:'Profit / Hour',val:s.pph==null?'—':fmt$(s.pph),cls:s.pph!=null?(s.pph>=0?'pos':'neg'):''}
+  ];
+  // rankings (full per-piece profit, sold pieces in period)
+  const groups={};
+  s.sold.forEach(p=>{
+    const key=(rankMode==='category'?p.category:p.source)||'(none)';
+    (groups[key]=groups[key]||{n:0,profit:0}).n++;groups[key].profit+=fullProfit(p);
+  });
+  const ranked=Object.entries(groups).sort((a,b)=>b[1].profit-a[1].profit);
+  // recent activity
+  const recent=[...pieces].sort((a,b)=>{
+    const ka=(a.status==='sold'&&a.saleDate)||a.purchaseDate||'';
+    const kb=(b.status==='sold'&&b.saleDate)||b.purchaseDate||'';
+    return kb.localeCompare(ka);
+  }).slice(0,12);
+
+  $('#view-overview').innerHTML=`
+    <div class="periodbar">
+      ${['all','month','year','custom'].map(p=>`<button data-p="${p}" class="${period===p?'active':''}">${{all:'ALL',month:'MONTH',year:'YEAR',custom:'CUSTOM'}[p]}</button>`).join('')}
+    </div>
+    <button class="card hero" data-tile="net" style="width:100%">
+      <div class="eyebrow">Net Cash Flow · ${esc(periodLabel)}</div>
+      <div class="big ${up?'pos':'neg'}">${fmt$(s.net)} <span class="arrow">${up?'▲':'▼'}</span></div>
+    </button>
+    <div class="tiles">
+      ${tiles.map(t=>`<button class="card tile" data-tile="${t.k}">
+        <div class="eyebrow">${t.label}</div>
+        <div class="val ${t.cls||''}">${t.val}</div>
+      </button>`).join('')}
+    </div>
+    <div class="section-h">
+      <h2>Profit by ${rankMode==='category'?'Category':'Source'}</h2>
+      <div class="toggle2">
+        <button data-rank="category" class="${rankMode==='category'?'active':''}">CATEGORY</button>
+        <button data-rank="source" class="${rankMode==='source'?'active':''}">SOURCE</button>
+      </div>
+    </div>
+    <div class="card ranklist">
+      ${ranked.length?ranked.map(([k,v])=>`<div class="rankrow">
+        <div class="name">${esc(k)}<span class="count"> · ${v.n} sold</span></div>
+        <div class="amt ${v.profit>=0?'pos':'neg'}">${fmt$(v.profit)}</div>
+      </div>`).join(''):`<div class="emptystate"><p>No sales yet</p></div>`}
+    </div>
+    <div class="section-h"><h2>Recent Activity</h2></div>
+    ${recent.length?`<div class="recentrow">${recent.map(p=>{
+      const th=thumbOf(p);
+      return`<button class="card recent" data-piece="${p.id}">
+        ${th?`<img class="ph" src="${th}" alt="">`:`<div class="ph empty">${esc((p.name||'?')[0].toUpperCase())}</div>`}
+        <div class="in"><div class="nm">${esc(p.name)}</div>
+        <div class="st ${p.status==='sold'?'pos':''}" style="${p.status!=='sold'?'color:var(--amber)':''}">${p.status==='sold'?'Sold '+fmt$(num(p.salePrice)):'In stock'}</div></div>
+      </button>`}).join('')}</div>`
+    :`<div class="card emptystate"><div class="big">No activity yet</div></div>`}
+    <button class="exportbtn" id="exportcsv">EXPORT CSV</button>
+  `;
+  $$('.periodbar button',$('#view-overview')).forEach(b=>b.addEventListener('click',()=>{
+    if(b.dataset.p==='custom'){customRangeDialog();return}
+    period=b.dataset.p;renderOverview();
+  }));
+  $$('[data-rank]',$('#view-overview')).forEach(b=>b.addEventListener('click',()=>{rankMode=b.dataset.rank;renderOverview()}));
+  $$('[data-tile]',$('#view-overview')).forEach(b=>b.addEventListener('click',()=>openBreakdown(b.dataset.tile)));
+  $$('[data-piece]',$('#view-overview')).forEach(b=>b.addEventListener('click',()=>showDetail(b.dataset.piece,'overview')));
+  $('#exportcsv').addEventListener('click',exportCSV);
+}
+
+function customRangeDialog(){
+  openModal({title:'Custom Date Range',bodyHTML:`
+    <div class="field" style="margin-bottom:12px"><label>From</label>
+      <input id="cr-from" type="date" value="${customFrom}" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px"></div>
+    <div class="field"><label>To</label>
+      <input id="cr-to" type="date" value="${customTo||todayISO()}" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px"></div>
+  `,actions:[
+    {label:'Cancel',style:'ghost'},
+    {label:'Apply',style:'primary',onClick:(ov)=>{
+      let f=$('#cr-from',ov).value,t=$('#cr-to',ov).value;
+      if(!f&&!t){toast('Pick at least one date');return false}
+      if(f&&t&&f>t)[f,t]=[t,f];
+      customFrom=f;customTo=t;period='custom';renderOverview();
+    }}
+  ],onOpen:ov=>{$('#cr-from',ov).focus()}});
+}
+
+function openBreakdown(kind){
+  const s=stats();
+  const titles={net:'Net Cash Flow',revenue:'Revenue',furniture:'Furniture Purchases',supplies:'Materials & Supplies',inventory:'Unsold Inventory',realized:'Realized Profit',avgdays:'Time to Sell',pph:'Profit per Hour'};
+  let rows=[];
+  const pieceRow=(p,amt,sub,cls='')=>`<button class="bd-row" data-piece="${p.id}">
+    <div class="nm">${esc(p.name)}<span class="sub">${esc(sub)}</span></div>
+    <div class="amt ${cls}">${amt}</div></button>`;
+  if(kind==='net'){
+    rows=[`<div class="bd-row"><div class="nm">Revenue<span class="sub">${s.sold.length} pieces sold</span></div><div class="amt pos">${fmt$(s.revenue)}</div></div>`,
+      `<div class="bd-row"><div class="nm">Furniture purchases<span class="sub">${s.bought.length} pieces</span></div><div class="amt neg">−${fmt$(s.furniture)}</div></div>`,
+      `<div class="bd-row"><div class="nm">Bulk supplies<span class="sub">${s.sup.length} purchases</span></div><div class="amt neg">−${fmt$(s.supTotal)}</div></div>`,
+      `<div class="bd-row"><div class="nm" style="font-weight:700">Net cash flow</div><div class="amt ${s.net>=0?'pos':'neg'}">${fmt$(s.net)}</div></div>`];
+  }else if(kind==='revenue'){rows=s.sold.map(p=>pieceRow(p,fmt$(num(p.salePrice)),'Sold '+fmtDate(p.saleDate)));}
+  else if(kind==='furniture'){rows=s.bought.map(p=>pieceRow(p,fmt$(num(p.purchasePrice)),'Bought '+fmtDate(p.purchaseDate)));}
+  else if(kind==='supplies'){rows=s.sup.map(x=>`<div class="bd-row"><div class="nm">${esc(x.name)}<span class="sub">${fmtDate(x.date)}</span></div><div class="amt">${fmt$(num(x.amount))}</div></div>`);}
+  else if(kind==='inventory'){rows=s.inv.map(p=>pieceRow(p,fmt$(num(p.purchasePrice)),'In stock since '+fmtDate(p.purchaseDate)));}
+  else if(kind==='realized'){rows=s.sold.map(p=>pieceRow(p,fmt$(cashProfit(p)),fmt$(num(p.salePrice))+' − '+fmt$(num(p.purchasePrice))+' purchase',cashProfit(p)>=0?'pos':'neg'));}
+  else if(kind==='avgdays'){rows=s.sold.filter(p=>p.purchaseDate&&p.saleDate).map(p=>pieceRow(p,daysBetween(p.purchaseDate,p.saleDate)+'d',fmtDate(p.purchaseDate)+' → '+fmtDate(p.saleDate)));}
+  else if(kind==='pph'){rows=s.sold.map(p=>{const h=hoursOf(p);return pieceRow(p,h>0?fmt$(cashProfit(p)/h)+'/hr':'—',h.toFixed(1)+' hrs · '+fmt$(cashProfit(p))+' profit',h>0&&cashProfit(p)/h>=0?'pos':'')});}
+  const m=openModal({title:titles[kind],bodyHTML:rows.length?rows.join(''):`<div class="emptystate"><p>Nothing to show for this period.</p></div>`});
+  $$('[data-piece]',m.el).forEach(b=>b.addEventListener('click',()=>{m.close();showDetail(b.dataset.piece,'overview')}));
+}
+
+/* ================= CSV export ================= */
+function csvCell(v){v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function exportCSV(){
+  const L=[];
+  L.push(['PIECES'].join(','));
+  L.push(['Name','Category','Source','Status','Purchase Price','Purchase Date','Materials Items','Materials Total','Misc Expenses','Full Cost','Drive Time (min)','Labor Hours','Listing Price','Price History','Sale Price','Sale Date','Full Profit','Days to Sell','Notes'].map(csvCell).join(','));
+  pieces.forEach(p=>{
+    L.push([p.name,p.category,p.source,p.status==='sold'?'Sold':'In stock',num(p.purchasePrice),p.purchaseDate||'',
+      (p.materials||[]).map(m=>`${m.name}: $${num(m.amount)}`).join('; '),matTotal(p),num(p.miscExpenses),fullCost(p),
+      num(p.driveTime),num(p.laborHours),p.listingPrice!=null?num(p.listingPrice):'',
+      (p.priceHistory||[]).map(h=>`${h.date}: $${num(h.price)}`).join('; '),
+      p.status==='sold'?num(p.salePrice):'',p.saleDate||'',p.status==='sold'?fullProfit(p):'',
+      p.status==='sold'&&p.purchaseDate&&p.saleDate?daysBetween(p.purchaseDate,p.saleDate):'',p.notes||''
+    ].map(csvCell).join(','));
+  });
+  L.push('');L.push('SUPPLIES');
+  L.push(['Name','Amount','Date'].map(csvCell).join(','));
+  supplies.forEach(x=>L.push([x.name,num(x.amount),x.date||''].map(csvCell).join(',')));
+  const blob=new Blob([L.join('\n')],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='flip-ledger-'+todayISO()+'.csv';a.click();URL.revokeObjectURL(a.href);
+  toast('CSV exported');
+}
+
+/* ================= Pieces list ================= */
+function renderPieces(){
+  const q=searchQ.trim().toLowerCase();
+  let list=pieces.filter(p=>{
+    if(pieceFilter==='stock'&&p.status==='sold')return false;
+    if(pieceFilter==='sold'&&p.status!=='sold')return false;
+    if(q&&![p.name,p.category,p.source].some(f=>(f||'').toLowerCase().includes(q)))return false;
+    return true;
+  }).sort((a,b)=>(b.purchaseDate||'').localeCompare(a.purchaseDate||''));
+
+  $('#view-pieces').innerHTML=`
+    <div class="searchbar">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input id="search" type="search" placeholder="Search name, category, source…" value="${esc(searchQ)}">
+    </div>
+    <div class="chips">
+      ${[['all','ALL'],['stock','IN STOCK'],['sold','SOLD']].map(([k,l])=>`<button data-f="${k}" class="${pieceFilter===k?'active':''}">${l}</button>`).join('')}
+    </div>
+    <div class="piecelist">
+      ${list.length?list.map(p=>{
+        const th=thumbOf(p);
+        const right=p.status==='sold'
+          ?`<div class="money ${fullProfit(p)>=0?'pos':'neg'}">${fmt$(fullProfit(p))}</div><span class="pill sold">Sold</span>`
+          :`<div class="money">${p.listingPrice!=null&&p.listingPrice!==''?fmt$(num(p.listingPrice)):fmt$(num(p.purchasePrice))}</div><span class="pill stock">In stock</span>`;
+        return`<div class="swipewrap" data-id="${p.id}">
+          <div class="swipeactions">
+            ${p.status!=='sold'?`<button class="sold" data-qsold="${p.id}">✓<br>SOLD</button>`:''}
+            <button class="del" data-qdel="${p.id}">🗑<br>DELETE</button>
+          </div>
+          <button class="piecerow" data-open="${p.id}">
+            ${th?`<img class="thumb" src="${th}" alt="">`:`<div class="thumb empty">${esc((p.name||'?')[0].toUpperCase())}</div>`}
+            <div class="mid"><div class="nm">${esc(p.name)}</div>
+            <div class="meta">${esc(p.category||'—')} · ${esc(p.source||'—')}</div></div>
+            <div class="right">${right}</div>
+          </button>
+        </div>`;
+      }).join(''):`<div class="card emptystate"><div class="big">${q||pieceFilter!=='all'?'No matches':'No pieces yet'}</div></div>`}
+    </div>
+  `;
+  const si=$('#search');
+  si.addEventListener('input',()=>{searchQ=si.value;renderPieces();const s2=$('#search');s2.focus();s2.setSelectionRange(s2.value.length,s2.value.length)});
+  $$('.chips button',$('#view-pieces')).forEach(b=>b.addEventListener('click',()=>{pieceFilter=b.dataset.f;renderPieces()}));
+  $$('[data-open]',$('#view-pieces')).forEach(b=>b.addEventListener('click',e=>{
+    const wrap=b.closest('.swipewrap');
+    if(wrap._open){closeSwipe(wrap);return}
+    showDetail(b.dataset.open,'pieces');
+  }));
+  $$('[data-qsold]',$('#view-pieces')).forEach(b=>b.addEventListener('click',()=>markSoldDialog(b.dataset.qsold)));
+  $$('[data-qdel]',$('#view-pieces')).forEach(b=>b.addEventListener('click',()=>deletePiece(b.dataset.qdel)));
+  $$('.swipewrap',$('#view-pieces')).forEach(attachSwipe);
+}
+
+/* swipe-left to reveal actions */
+function closeSwipe(w){const r=$('.piecerow',w);r.style.transform='';w._open=false}
+function attachSwipe(w){
+  const row=$('.piecerow',w);
+  const width=$$('.swipeactions button',w).length*76;
+  let sx=0,sy=0,dx=0,dragging=false,locked=null;
+  row.addEventListener('touchstart',e=>{
+    // close others
+    $$('.swipewrap').forEach(o=>{if(o!==w)closeSwipe(o)});
+    sx=e.touches[0].clientX;sy=e.touches[0].clientY;dragging=true;locked=null;dx=0;
+    row.style.transition='none';
+  },{passive:true});
+  row.addEventListener('touchmove',e=>{
+    if(!dragging)return;
+    const mx=e.touches[0].clientX-sx,my=e.touches[0].clientY-sy;
+    if(locked===null&&(Math.abs(mx)>8||Math.abs(my)>8))locked=Math.abs(mx)>Math.abs(my)?'x':'y';
+    if(locked!=='x')return;
+    const base=w._open?-width:0;
+    dx=Math.min(0,Math.max(-width,base+mx));
+    row.style.transform=`translateX(${dx}px)`;
+  },{passive:true});
+  row.addEventListener('touchend',()=>{
+    if(!dragging)return;dragging=false;row.style.transition='';
+    if(locked!=='x')return;
+    if(dx<-width/2){row.style.transform=`translateX(${-width}px)`;w._open=true}
+    else{row.style.transform='';w._open=false}
+  });
+}
+
+/* ================= Quick actions ================= */
+function markSoldDialog(id){
+  const p=pieces.find(x=>x.id===id);if(!p)return;
+  const suggested=p.listingPrice!=null&&p.listingPrice!==''?num(p.listingPrice):'';
+  openModal({title:'Mark as Sold',bodyHTML:`
+    <p class="msg" style="margin-bottom:12px">Selling <strong style="font-family:var(--serif)">${esc(p.name)}</strong></p>
+    <div class="field" style="margin-bottom:12px"><label>Sale price ($)</label>
+      <input id="ms-price" type="number" inputmode="decimal" step="0.01" value="${suggested}" placeholder="0.00" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-family:var(--mono);font-size:17px"></div>
+    <div class="field"><label>Sale date</label>
+      <input id="ms-date" type="date" value="${todayISO()}" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px"></div>
+  `,actions:[
+    {label:'Cancel',style:'ghost'},
+    {label:'Mark Sold',style:'green',onClick:(ov)=>{
+      const price=num($('#ms-price',ov).value);
+      p.status='sold';p.salePrice=price;p.saleDate=$('#ms-date',ov).value||todayISO();
+      dbPut('pieces',p).then(()=>{toast('Sold — '+fmt$(price));render();if(detailId===p.id)renderDetail()});
+    }}
+  ],onOpen:ov=>{$('#ms-price',ov).focus()}});
+}
+function priceChangeDialog(id){
+  const p=pieces.find(x=>x.id===id);if(!p)return;
+  openModal({title:'Log Price Change',bodyHTML:`
+    <p class="msg" style="margin-bottom:12px">Current listing: <span class="mono" style="font-weight:600">${p.listingPrice!=null&&p.listingPrice!==''?fmt$(num(p.listingPrice)):'—'}</span></p>
+    <div class="field"><label>New listing price ($)</label>
+      <input id="pc-price" type="number" inputmode="decimal" step="0.01" placeholder="0.00" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-family:var(--mono);font-size:17px"></div>
+  `,actions:[
+    {label:'Cancel',style:'ghost'},
+    {label:'Log Change',style:'primary',onClick:(ov)=>{
+      const v=$('#pc-price',ov).value;if(v==='')return false;
+      const price=num(v);
+      p.priceHistory=p.priceHistory||[];
+      p.priceHistory.push({date:todayISO(),price});
+      p.listingPrice=price;
+      dbPut('pieces',p).then(()=>{toast('Price updated to '+fmt$(price));renderDetail();render()});
+    }}
+  ],onOpen:ov=>{$('#pc-price',ov).focus()}});
+}
+async function deletePiece(id){
+  const p=pieces.find(x=>x.id===id);if(!p)return;
+  const ok=await uiConfirm('Delete Piece',`Delete “${p.name}” and all its photos and history? This can’t be undone.`);
+  if(!ok)return;
+  pieces=pieces.filter(x=>x.id!==id);
+  await dbDel('pieces',id);
+  toast('Piece deleted');
+  if(detailId===id)showTab('pieces');else render();
+}
+
+/* ================= Detail ================= */
+function renderDetail(){
+  const p=pieces.find(x=>x.id===detailId);
+  if(!p){showTab('pieces');return}
+  const sold=p.status==='sold';
+  const profit=fullProfit(p);
+  const hist=(p.priceHistory||[]);
+  $('#view-detail').innerHTML=`
+    <div class="backbar"><button id="backbtn">← Back</button></div>
+    <div class="card dt-head">
+      <h2>${esc(p.name)}</h2>
+      <div class="meta">${esc(p.category||'—')} · ${esc(p.source||'—')} · bought ${fmtDate(p.purchaseDate)}</div>
+      <div style="margin-top:8px">${sold?`<span class="pill sold">Sold ${fmtDate(p.saleDate)}</span>`:`<span class="pill stock">In stock</span>`}</div>
+    </div>
+
+    <div class="card kv">
+      <div class="row"><span class="k">Purchase price</span><span class="v">${fmt$(num(p.purchasePrice))}</span></div>
+      ${(p.materials||[]).map(m=>`<div class="row"><span class="k">↳ ${esc(m.name)}</span><span class="v">${fmt$(num(m.amount))}</span></div>`).join('')}
+      ${num(p.miscExpenses)?`<div class="row"><span class="k">Misc expenses</span><span class="v">${fmt$(num(p.miscExpenses))}</span></div>`:''}
+      <div class="row total"><span class="k">Total cost</span><span class="v">${fmt$(fullCost(p))}</span></div>
+      <div class="row"><span class="k">Drive time</span><span class="v">${num(p.driveTime)} min</span></div>
+      <div class="row"><span class="k">Labor hours</span><span class="v">${num(p.laborHours)} hrs</span></div>
+      ${!sold&&p.listingPrice!=null&&p.listingPrice!==''?`<div class="row"><span class="k">Listed at</span><span class="v">${fmt$(num(p.listingPrice))}</span></div>`:''}
+      ${sold?`<div class="row"><span class="k">Sale price</span><span class="v">${fmt$(num(p.salePrice))}</span></div>
+      <div class="row profit ${profit<0?'neg-row':''}"><span class="k" style="font-weight:700">Profit</span><span class="v ${profit>=0?'pos':'neg'}" style="font-weight:700">${fmt$(profit)}</span></div>
+      ${hoursOf(p)>0?`<div class="row"><span class="k">Profit / hour</span><span class="v">${fmt$(profit/hoursOf(p))}</span></div>`:''}`:''}
+    </div>
+
+    <div class="dt-actions">
+      ${!sold?`<button class="btn green" id="dt-sold">✓ MARK AS SOLD</button>
+      <button class="btn primary" id="dt-price">LOG PRICE CHANGE</button>`:''}
+      <button class="btn ghost ${sold?'':'wide'}" id="dt-edit">✎ EDIT DETAILS</button>
+      <button class="btn danger ${sold?'':'wide'}" id="dt-del">DELETE PIECE</button>
+    </div>
+
+    ${hist.length?`<div class="section-h"><h2>Price History</h2></div>
+    <div class="card histlist">${hist.slice().reverse().map(h=>`<div class="row"><span>${fmtDate(h.date)}</span><span style="font-weight:600">${fmt$(num(h.price))}</span></div>`).join('')}</div>`:''}
+
+    <div class="photosec"><div class="section-h"><h2>Before</h2></div>
+      <div class="photogrid" id="grid-before">
+        ${(p.beforePhotos||[]).map((src,i)=>`<div class="cell"><img src="${src}" alt="Before photo"><button class="rm" data-side="beforePhotos" data-i="${i}" aria-label="Remove photo">✕</button></div>`).join('')}
+        <button class="addphoto" id="add-before"><span>＋</span>ADD PHOTOS</button>
+        <input type="file" id="file-before" accept="image/*" multiple class="hidden">
+      </div></div>
+
+    <div class="photosec"><div class="section-h"><h2>After</h2></div>
+      <div class="photogrid" id="grid-after">
+        ${(p.afterPhotos||[]).map((src,i)=>`<div class="cell"><img src="${src}" alt="After photo"><button class="rm" data-side="afterPhotos" data-i="${i}" aria-label="Remove photo">✕</button></div>`).join('')}
+        <button class="addphoto" id="add-after"><span>＋</span>ADD PHOTOS</button>
+        <input type="file" id="file-after" accept="image/*" multiple class="hidden">
+      </div></div>
+
+    <div class="section-h"><h2>Notes</h2></div>
+    <textarea class="notesbox" id="dt-notes" placeholder="Where you found it, condition, buyer notes…">${esc(p.notes||'')}</textarea>
+  `;
+  $('#backbtn').addEventListener('click',()=>showTab(returnTo==='overview'?'overview':'pieces'));
+  if(!sold){$('#dt-sold').addEventListener('click',()=>markSoldDialog(p.id));$('#dt-price').addEventListener('click',()=>priceChangeDialog(p.id));}
+  $('#dt-edit').addEventListener('click',()=>showForm(p.id));
+  $('#dt-del').addEventListener('click',()=>deletePiece(p.id));
+  ['before','after'].forEach(side=>{
+    const input=$('#file-'+side);
+    $('#add-'+side).addEventListener('click',()=>input.click());
+    input.addEventListener('change',async()=>{
+      const key=side+'Photos';
+      const imgs=await Promise.all([...input.files].map(compressImage));
+      p[key]=(p[key]||[]).concat(imgs.filter(Boolean));
+      await dbPut('pieces',p);toast(imgs.length+' photo'+(imgs.length===1?'':'s')+' added');renderDetail();
+    });
+  });
+  $$('.rm',$('#view-detail')).forEach(b=>b.addEventListener('click',async()=>{
+    const ok=await uiConfirm('Remove Photo','Remove this photo from the piece?','Remove');
+    if(!ok)return;
+    p[b.dataset.side].splice(+b.dataset.i,1);
+    await dbPut('pieces',p);renderDetail();
+  }));
+  const nb=$('#dt-notes');
+  let nt;nb.addEventListener('input',()=>{clearTimeout(nt);nt=setTimeout(async()=>{p.notes=nb.value;await dbPut('pieces',p);toast('Notes saved')},900)});
+}
+
+/* ================= Image compression ================= */
+function compressImage(file){
+  return new Promise(res=>{
+    const r=new FileReader();
+    r.onload=()=>{
+      const img=new Image();
+      img.onload=()=>{
+        const MAX=1200;
+        let{width:w,height:h}=img;
+        if(Math.max(w,h)>MAX){const k=MAX/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k)}
+        const c=document.createElement('canvas');c.width=w;c.height=h;
+        c.getContext('2d').drawImage(img,0,0,w,h);
+        res(c.toDataURL('image/jpeg',0.82));
+      };
+      img.onerror=()=>res(null);
+      img.src=r.result;
+    };
+    r.onerror=()=>res(null);
+    r.readAsDataURL(file);
+  });
+}
+
+/* ================= Add / Edit form ================= */
+let formPhotos={before:[],after:[]};
+function renderForm(){
+  const p=editingId?pieces.find(x=>x.id===editingId):null;
+  formPhotos={before:p?[...(p.beforePhotos||[])]:[],after:p?[...(p.afterPhotos||[])]:[]};
+  const mats=p?(p.materials||[]).map(m=>({...m})):[];
+  $('#view-form').innerHTML=`
+    <div class="backbar"><button id="form-back">← Cancel</button></div>
+    <div class="card formcard">
+      <legend>${p?'Edit Piece':'New Piece'}</legend>
+      <div class="field"><label>Name *</label><input id="f-name" value="${esc(p?.name||'')}" placeholder="French Provincial coffee table"></div>
+      <div class="grid2">
+        <div class="field"><label>Category</label><input id="f-cat" value="${esc(p?.category||'')}" placeholder="coffee table" list="cats"><datalist id="cats">${[...new Set(pieces.map(x=>x.category).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+        <div class="field"><label>Source</label><input id="f-src" value="${esc(p?.source||'')}" placeholder="FB Marketplace" list="srcs"><datalist id="srcs">${[...new Set(pieces.map(x=>x.source).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Purchase price ($)</label><input id="f-price" type="number" inputmode="decimal" step="0.01" value="${p?.purchasePrice??''}" placeholder="20"></div>
+        <div class="field"><label>Purchase date</label><input id="f-pdate" type="date" value="${p?.purchaseDate||todayISO()}"></div>
+      </div>
+      <div class="field"><label>Materials used</label>
+        <div id="matlist"></div>
+        <button class="addline" id="addmat">＋ Add material line</button>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Misc expenses ($)</label><input id="f-misc" type="number" inputmode="decimal" step="0.01" value="${p?.miscExpenses??''}" placeholder="0"></div>
+        <div class="field"><label>Listing price ($)</label><input id="f-list" type="number" inputmode="decimal" step="0.01" value="${p?.listingPrice??''}" placeholder="150"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Drive time (min)</label><input id="f-drive" type="number" inputmode="numeric" value="${p?.driveTime??''}" placeholder="30"></div>
+        <div class="field"><label>Labor hours</label><input id="f-labor" type="number" inputmode="decimal" step="0.25" value="${p?.laborHours??''}" placeholder="6"></div>
+      </div>
+      <div class="field"><label>Before photos</label>
+        <div class="photogrid" id="fp-before"></div>
+        <input type="file" id="ff-before" accept="image/*" multiple class="hidden"></div>
+      <div class="field"><label>After photos</label>
+        <div class="photogrid" id="fp-after"></div>
+        <input type="file" id="ff-after" accept="image/*" multiple class="hidden"></div>
+      <div class="field"><label>Notes</label><textarea id="f-notes" rows="3" placeholder="Where you found it, condition…">${esc(p?.notes||'')}</textarea></div>
+      <div class="formfoot">
+        <button class="btn ghost" id="form-cancel">CANCEL</button>
+        <button class="btn primary" id="form-save">${p?'SAVE CHANGES':'ADD PIECE'}</button>
+      </div>
+    </div>
+  `;
+  // materials editor
+  const matlist=$('#matlist');
+  function drawMats(){
+    matlist.innerHTML=mats.map((m,i)=>`<div class="matrow">
+      <input class="mname" data-i="${i}" data-k="name" value="${esc(m.name||'')}" placeholder="Stain">
+      <input class="mamt" data-i="${i}" data-k="amount" type="number" inputmode="decimal" step="0.01" value="${m.amount??''}" placeholder="$">
+      <button class="rmmat" data-rm="${i}" aria-label="Remove line">✕</button>
+    </div>`).join('');
+    $$('input',matlist).forEach(inp=>inp.addEventListener('input',()=>{mats[+inp.dataset.i][inp.dataset.k]=inp.dataset.k==='amount'?inp.value:inp.value}));
+    $$('[data-rm]',matlist).forEach(b=>b.addEventListener('click',()=>{mats.splice(+b.dataset.rm,1);drawMats()}));
+  }
+  drawMats();
+  $('#addmat').addEventListener('click',()=>{mats.push({name:'',amount:''});drawMats();const last=$$('.mname',matlist).pop();if(last)last.focus()});
+  // photos
+  ['before','after'].forEach(side=>{
+    const grid=$('#fp-'+side),input=$('#ff-'+side);
+    function draw(){
+      grid.innerHTML=formPhotos[side].map((src,i)=>`<div class="cell"><img src="${src}" alt=""><button class="rm" data-i="${i}" aria-label="Remove">✕</button></div>`).join('')
+        +`<button class="addphoto" type="button"><span>＋</span>ADD</button>`;
+      $('.addphoto',grid).addEventListener('click',()=>input.click());
+      $$('.rm',grid).forEach(b=>b.addEventListener('click',()=>{formPhotos[side].splice(+b.dataset.i,1);draw()}));
+    }
+    draw();
+    input.addEventListener('change',async()=>{
+      const imgs=await Promise.all([...input.files].map(compressImage));
+      formPhotos[side]=formPhotos[side].concat(imgs.filter(Boolean));
+      input.value='';draw();
+    });
+  });
+  const bail=()=>{if(editingId){showDetail(editingId,returnTo)}else showTab('pieces')};
+  $('#form-back').addEventListener('click',bail);
+  $('#form-cancel').addEventListener('click',bail);
+  $('#form-save').addEventListener('click',async()=>{
+    const name=$('#f-name').value.trim();
+    if(!name){toast('Give the piece a name');$('#f-name').focus();return}
+    const listVal=$('#f-list').value;
+    const obj=p||{id:uid(),status:'stock',priceHistory:[],createdAt:Date.now()};
+    // initial listing price -> seed price history
+    if(!p&&listVal!==''){obj.priceHistory=[{date:todayISO(),price:num(listVal)}]}
+    else if(p&&listVal!==''&&num(listVal)!==num(p.listingPrice??NaN)){
+      obj.priceHistory=obj.priceHistory||[];obj.priceHistory.push({date:todayISO(),price:num(listVal)});
+    }
+    Object.assign(obj,{
+      name,category:$('#f-cat').value.trim(),source:$('#f-src').value.trim(),
+      purchasePrice:num($('#f-price').value),purchaseDate:$('#f-pdate').value||todayISO(),
+      materials:mats.filter(m=>(m.name||'').trim()||m.amount!=='').map(m=>({name:(m.name||'').trim()||'Material',amount:num(m.amount)})),
+      miscExpenses:num($('#f-misc').value),
+      driveTime:num($('#f-drive').value),laborHours:num($('#f-labor').value),
+      listingPrice:listVal===''?(p?p.listingPrice:null):num(listVal),
+      beforePhotos:formPhotos.before,afterPhotos:formPhotos.after,
+      notes:$('#f-notes').value
+    });
+    if(!p)pieces.push(obj);
+    await dbPut('pieces',obj);
+    toast(p?'Changes saved':'Piece added');
+    if(p)showDetail(obj.id,returnTo);else showTab('pieces');
+  });
+}
+
+/* ================= Supplies ================= */
+function renderSupplies(){
+  const list=[...supplies].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const total=list.reduce((s,x)=>s+num(x.amount),0);
+  $('#view-supplies').innerHTML=`
+    <div class="card" style="padding:16px 18px;margin-bottom:14px">
+      <div class="eyebrow">Supplies Total</div>
+      <div style="font-family:var(--sans);font-weight:700;font-size:26px;margin-top:5px">${fmt$(total)}</div>
+    </div>
+    <div class="card formcard" style="margin-bottom:14px">
+      <legend>Add a Supply Purchase</legend>
+      <div class="field"><label>Name</label><input id="s-name" placeholder="Citristrip, sandpaper pack…"></div>
+      <div class="grid2">
+        <div class="field"><label>Amount ($)</label><input id="s-amt" type="number" inputmode="decimal" step="0.01" placeholder="24.99"></div>
+        <div class="field"><label>Date</label><input id="s-date" type="date" value="${todayISO()}"></div>
+      </div>
+      <button class="btn primary" id="s-add">ADD SUPPLY</button>
+    </div>
+    <div class="card">
+      ${list.length?list.map(x=>`<div class="supplyrow">
+        <div style="flex:1;min-width:0"><div class="nm">${esc(x.name)}</div><div class="dt">${fmtDate(x.date)}</div></div>
+        <div class="amt">${fmt$(num(x.amount))}</div>
+        <button class="rm" data-del="${x.id}" aria-label="Delete supply">✕</button>
+      </div>`).join(''):`<div class="emptystate"><div class="big">No supplies yet</div></div>`}
+    </div>
+  `;
+  $('#s-add').addEventListener('click',async()=>{
+    const name=$('#s-name').value.trim();
+    if(!name){toast('Name the supply');$('#s-name').focus();return}
+    const obj={id:uid(),name,amount:num($('#s-amt').value),date:$('#s-date').value||todayISO()};
+    supplies.push(obj);await dbPut('supplies',obj);toast('Supply added');renderSupplies();
+  });
+  $$('[data-del]',$('#view-supplies')).forEach(b=>b.addEventListener('click',async()=>{
+    const x=supplies.find(s=>s.id===b.dataset.del);
+    const ok=await uiConfirm('Delete Supply',`Delete “${x.name}” (${fmt$(num(x.amount))})?`);
+    if(!ok)return;
+    supplies=supplies.filter(s=>s.id!==b.dataset.del);
+    await dbDel('supplies',b.dataset.del);toast('Supply deleted');renderSupplies();
+  }));
+}
+
+/* ================= Render dispatch ================= */
+function render(){
+  if(tab==='overview')renderOverview();
+  else if(tab==='pieces')renderPieces();
+  else if(tab==='supplies')renderSupplies();
+}
+$('#fab').addEventListener('click',()=>showForm(null));
+
+/* ================= Boot ================= */
+(async function(){
+  try{
+    if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+    await openDB();
+    pieces=await dbAll('pieces');
+    supplies=await dbAll('supplies');
+  }catch(e){
+    console.error('Storage failed to open',e);
+    toast('Storage unavailable — data won’t persist');
+  }
+  render();
+  if('serviceWorker'in navigator){
+    navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('SW registration failed',err));
+  }
+})();
+</script>
+</body>
+</html>
