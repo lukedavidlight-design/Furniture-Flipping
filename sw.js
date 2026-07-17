@@ -1,7 +1,8 @@
-const CACHE = 'flip-ledger-v1';
+const CACHE = 'flip-ledger-v3';
 const CORE = [
   './',
   './index.html',
+  './config.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
@@ -20,9 +21,18 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Stale-while-revalidate: serve from cache instantly, refresh in the background.
+// Cache the app shell + the Supabase library (for offline loads).
+// NEVER cache Supabase auth/data requests — those must always hit the network live.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  const url = new URL(e.request.url);
+  const isSupabaseAPI = url.hostname.endsWith('.supabase.co');
+  if (isSupabaseAPI) return; // let the browser handle it directly, no caching
+
+  const sameOrigin = url.origin === self.location.origin;
+  const isLib = url.hostname === 'cdn.jsdelivr.net';
+  if (!sameOrigin && !isLib) return;
+
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(e.request, { ignoreSearch: true });

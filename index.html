@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
-  --paper:#F5F7FA; --card:#FFFFFF; --ink:#16233A; --muted:#5B6B84; --line:#DFE6F0;
+  --paper:#EAF0FA; --card:#FFFFFF; --ink:#16233A; --muted:#5B6B84; --line:#DCE5F2;
   --blue:#1D5FD1; --blue-dark:#164AA6; --blue-tint:#EAF1FD;
   --green:#177E4D; --green-tint:#E7F5EC;
   --red:#C0392B; --red-tint:#FBEAE7;
@@ -26,7 +26,7 @@
   --sans:'Space Grotesk',system-ui,sans-serif;
   --mono:'IBM Plex Mono',ui-monospace,monospace;
   --r:16px; --r-sm:10px;
-  --shadow:0 1px 2px rgba(22,35,58,.04);
+  --shadow:0 1px 2px rgba(22,35,58,.05),0 3px 10px rgba(29,95,209,.05);
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{background:var(--paper)}
@@ -151,9 +151,11 @@ nav.tabs button.active{background:var(--card);color:var(--blue);font-weight:600;
 /* ---------- Form ---------- */
 .formcard{padding:18px;display:flex;flex-direction:column;gap:15px}
 .field label{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
-.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:#FBFCFE;font-size:15px}
+.field input,.field select,.field textarea{width:100%;min-width:0;max-width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:#FBFCFE;font-size:15px;-webkit-appearance:none;appearance:none}
+.field input[type="date"]{min-height:44px}
 .field input:focus,.field textarea:focus{outline:2px solid var(--blue);outline-offset:-1px;border-color:var(--blue)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.grid2>*{min-width:0}
 .matrow{display:flex;gap:8px;margin-bottom:8px}
 .matrow input.mname{flex:1}
 .matrow input.mamt{width:96px}
@@ -183,6 +185,7 @@ legend{font-family:var(--serif);font-size:16px;font-weight:600;margin-bottom:10p
 .modal .mb{padding:14px 20px;overflow-y:auto}
 .modal .mf{padding:12px 20px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;gap:10px}
 .modal .mf .btn{flex:1}
+.modal .mb input{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;box-sizing:border-box}
 .bd-row{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:11px 2px;border-bottom:1px solid var(--line)}
 .bd-row:last-child{border-bottom:none}
 .bd-row .nm{flex:1;min-width:0;font-family:var(--serif);font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -196,10 +199,33 @@ legend{font-family:var(--serif);font-size:16px;font-weight:600;margin-bottom:10p
 
 .hidden{display:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- Auth / login ---------- */
+.authwrap{max-width:400px;margin:0 auto;padding:calc(48px + env(safe-area-inset-top)) 20px 40px;min-height:100vh;display:flex;flex-direction:column;justify-content:center}
+.authcard{padding:26px 22px}
+.authcard h2{font-family:var(--serif);font-size:24px;font-weight:600;text-align:center}
+.authcard .lede{text-align:center;color:var(--muted);font-size:13.5px;margin:6px 0 20px;font-family:var(--mono)}
+.authcard .field{margin-bottom:13px}
+.autherr{background:var(--red-tint);color:var(--red);font-size:12.5px;font-family:var(--mono);padding:9px 12px;border-radius:9px;margin-bottom:13px;line-height:1.4}
+.authtoggle{text-align:center;margin-top:15px;font-size:13px;color:var(--muted)}
+.authtoggle button{color:var(--blue);font-weight:600}
+.authnote{text-align:center;font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-top:22px;line-height:1.5}
+.acctchip{position:fixed;top:calc(12px + env(safe-area-inset-top));right:16px;display:flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:5px 6px 5px 11px;box-shadow:var(--shadow);z-index:45}
+.acctchip .dot{width:7px;height:7px;border-radius:50%;background:var(--green);flex:none}
+.acctchip .dot.syncing{background:var(--amber)}
+.acctchip .dot.off{background:var(--muted)}
+.acctchip .em{font-family:var(--mono);font-size:10.5px;color:var(--muted);max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acctchip .av{width:24px;height:24px;border-radius:50%;background:var(--blue);color:#fff;font-family:var(--sans);font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;flex:none}
+.tabs.pushed{margin-top:calc(52px + env(safe-area-inset-top))}
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="app-wrap">
+  <div class="acctchip hidden" id="acctchip">
+    <span class="dot" id="syncdot"></span>
+    <span class="em" id="acctemail"></span>
+    <span class="av" id="acctav">?</span>
+  </div>
   <nav class="tabs" id="tabs">
     <button data-tab="overview" class="active">OVERVIEW</button>
     <button data-tab="pieces">PIECES</button>
@@ -215,11 +241,21 @@ legend{font-family:var(--serif);font-size:16px;font-weight:600;margin-bottom:10p
   </main>
 </div>
 
+<div class="authwrap hidden" id="auth-wrap"></div>
+
 <button class="fab hidden" id="fab" aria-label="Add a piece">+</button>
 <div class="toast" id="toast"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./config.js"></script>
 <script>
-/* ================= Storage (IndexedDB) ================= */
+/* Keys live in config.js — edit that file, not this one.
+   Falls back to offline-only mode if config.js is missing/blank. */
+const SUPABASE_URL      = (window.SUPABASE_URL      || "https://YOUR-PROJECT.supabase.co");
+const SUPABASE_ANON_KEY = (window.SUPABASE_ANON_KEY || "YOUR-PUBLISHABLE-KEY");
+</script>
+<script>
+/* ================= Storage: IndexedDB cache + Supabase cloud ================= */
 const DB_NAME='flip-ledger', DB_VER=1;
 let _db=null;
 function openDB(){
@@ -234,9 +270,68 @@ function openDB(){
     r.onerror=()=>rej(r.error);
   });
 }
-function dbAll(store){return new Promise((res,rej)=>{const t=_db.transaction(store).objectStore(store).getAll();t.onsuccess=()=>res(t.result||[]);t.onerror=()=>rej(t.error)})}
-function dbPut(store,obj){return new Promise((res,rej)=>{const t=_db.transaction(store,'readwrite').objectStore(store).put(obj);t.onsuccess=()=>res();t.onerror=()=>rej(t.error)})}
-function dbDel(store,id){return new Promise((res,rej)=>{const t=_db.transaction(store,'readwrite').objectStore(store).delete(id);t.onsuccess=()=>res();t.onerror=()=>rej(t.error)})}
+function idbAll(store){return new Promise((res,rej)=>{const t=_db.transaction(store).objectStore(store).getAll();t.onsuccess=()=>res(t.result||[]);t.onerror=()=>rej(t.error)})}
+function idbPut(store,obj){return new Promise((res,rej)=>{const t=_db.transaction(store,'readwrite').objectStore(store).put(obj);t.onsuccess=()=>res();t.onerror=()=>rej(t.error)})}
+function idbDel(store,id){return new Promise((res,rej)=>{const t=_db.transaction(store,'readwrite').objectStore(store).delete(id);t.onsuccess=()=>res();t.onerror=()=>rej(t.error)})}
+
+/* Supabase client + auth state */
+const CLOUD_ON = !SUPABASE_URL.includes('YOUR-PROJECT') && !SUPABASE_ANON_KEY.includes('YOUR-');
+let sb=null, user=null, syncState='off';
+function setSync(s){syncState=s;const d=$('#syncdot');if(d)d.className='dot'+(s==='syncing'?' syncing':s==='off'?' off':'')}
+
+/* dbAll reads from the local cache (fast, offline-friendly) */
+function dbAll(store){return idbAll(store)}
+
+/* dbPut/dbDel write to cache immediately, then push to cloud (dirty-tracked) */
+async function dbPut(store,obj){
+  obj.updatedAt=Date.now();
+  if(CLOUD_ON&&user)obj._dirty=true;
+  await idbPut(store,obj);
+  if(CLOUD_ON&&user)pushOne(store,obj);
+}
+async function dbDel(store,id){
+  await idbDel(store,id);
+  if(CLOUD_ON&&user){
+    try{await sb.from(store).delete().eq('id',id).eq('user_id',user.id)}
+    catch(e){console.warn('cloud delete failed',e)}
+  }
+}
+async function pushOne(store,obj){
+  setSync('syncing');
+  try{
+    const {_dirty,...clean}=obj;
+    const {error}=await sb.from(store).upsert({id:obj.id,user_id:user.id,updated_at:new Date(obj.updatedAt||Date.now()).toISOString(),data:clean});
+    if(error)throw error;
+    delete obj._dirty;await idbPut(store,obj);
+    setSync('ok');
+  }catch(e){console.warn('cloud push failed — will retry',e);setSync('off')}
+}
+async function pushDirty(){
+  if(!(CLOUD_ON&&user))return;
+  for(const store of ['pieces','supplies']){
+    const all=await idbAll(store);
+    for(const o of all)if(o._dirty)await pushOne(store,o);
+  }
+}
+async function pullAll(){
+  if(!(CLOUD_ON&&user))return;
+  setSync('syncing');
+  try{
+    for(const store of ['pieces','supplies']){
+      const {data,error}=await sb.from(store).select('data').eq('user_id',user.id);
+      if(error)throw error;
+      const rows=(data||[]).map(r=>r.data);
+      // replace local cache with cloud truth
+      const existing=await idbAll(store);
+      for(const o of existing)if(!o._dirty)await idbDel(store,o.id);
+      for(const o of rows)await idbPut(store,o);
+    }
+    pieces=await idbAll('pieces');
+    supplies=await idbAll('supplies');
+    setSync('ok');
+  }catch(e){console.warn('cloud pull failed',e);setSync('off')}
+}
+async function syncNow(){await pushDirty();await pullAll();render();if(detailId)renderDetail()}
 
 /* ================= State ================= */
 let pieces=[],supplies=[];
@@ -870,6 +965,67 @@ function render(){
 }
 $('#fab').addEventListener('click',()=>showForm(null));
 
+/* ================= Auth UI ================= */
+let authMode='signin';
+function showLogin(){
+  $('#app-wrap').classList.add('hidden');
+  $('#fab').classList.add('hidden');
+  $('#auth-wrap').classList.remove('hidden');
+  renderLogin();
+}
+function showApp(){
+  $('#auth-wrap').classList.add('hidden');
+  $('#app-wrap').classList.remove('hidden');
+  if(CLOUD_ON&&user){
+    $('#acctchip').classList.remove('hidden');
+    $('#tabs').classList.add('pushed');
+    $('#acctemail').textContent=user.email||'';
+    $('#acctav').textContent=(user.email||'?')[0].toUpperCase();
+  }
+  showTab('overview');
+}
+function renderLogin(err){
+  const isUp=authMode==='signup';
+  $('#auth-wrap').innerHTML=`
+    <div class="card authcard">
+      <div class="tagmark" style="text-align:center;margin-bottom:4px"></div>
+      <h2>Flip Ledger</h2>
+      <div class="lede">${isUp?'Create your account':'Sign in to your account'}</div>
+      ${err?`<div class="autherr">${esc(err)}</div>`:''}
+      <div class="field"><label>Email</label><input id="au-email" type="email" autocomplete="email" placeholder="you@email.com"></div>
+      <div class="field"><label>Password</label><input id="au-pass" type="password" autocomplete="${isUp?'new-password':'current-password'}" placeholder="••••••••"></div>
+      <button class="btn primary" id="au-go" style="width:100%;margin-top:6px">${isUp?'CREATE ACCOUNT':'SIGN IN'}</button>
+      <div class="authtoggle">${isUp?'Already have an account?':"Don't have an account?"} <button id="au-toggle">${isUp?'Sign in':'Sign up'}</button></div>
+      <div class="authnote">Your data syncs privately to your account.<br>Only you can see it.</div>
+    </div>`;
+  $('#au-toggle').addEventListener('click',()=>{authMode=isUp?'signin':'signup';renderLogin()});
+  const go=$('#au-go');
+  const submit=async()=>{
+    const email=$('#au-email').value.trim(), pass=$('#au-pass').value;
+    if(!email||!pass){renderLogin('Enter your email and password.');return}
+    go.disabled=true;go.textContent='…';
+    try{
+      const fn=isUp?sb.auth.signUp({email,password:pass}):sb.auth.signInWithPassword({email,password:pass});
+      const {data,error}=await fn;
+      if(error)throw error;
+      if(isUp&&!data.session){renderLogin('Account created. Check your email to confirm, then sign in.');authMode='signin';return}
+      // onAuthStateChange handles the rest
+    }catch(e){renderLogin(e.message||'Something went wrong.');go.disabled=false}
+  };
+  go.addEventListener('click',submit);
+  $('#au-pass').addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
+}
+function accountDialog(){
+  openModal({title:'Account',bodyHTML:`
+    <p class="msg" style="margin-bottom:6px">Signed in as<br><strong style="font-family:var(--mono);font-size:13px">${esc(user.email)}</strong></p>
+    <p class="msg" style="color:var(--muted);font-size:12.5px;margin-bottom:4px">Sync status: ${syncState==='ok'?'Up to date ✓':syncState==='syncing'?'Syncing…':'Offline — changes saved on this device'}</p>
+  `,actions:[
+    {label:'Sync Now',style:'ghost',onClick:()=>{syncNow();toast('Syncing…')}},
+    {label:'Sign Out',style:'danger',onClick:async()=>{await sb.auth.signOut()}}
+  ]});
+}
+$('#acctchip').addEventListener('click',()=>{if(user)accountDialog()});
+
 /* ================= Boot ================= */
 (async function(){
   try{
@@ -881,10 +1037,48 @@ $('#fab').addEventListener('click',()=>showForm(null));
     console.error('Storage failed to open',e);
     toast('Storage unavailable — data won’t persist');
   }
-  render();
+
   if('serviceWorker'in navigator){
     navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('SW registration failed',err));
   }
+
+  if(!CLOUD_ON){
+    // No Supabase configured yet → offline-only mode, no login.
+    showTab('overview');
+    return;
+  }
+
+  // Cloud mode
+  try{
+    sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  }catch(e){
+    console.error('Supabase init failed',e);
+    toast('Cloud unavailable — running offline');
+    showTab('overview');return;
+  }
+
+  sb.auth.onAuthStateChange((event,session)=>{
+    if(event==='INITIAL_SESSION')return; // handled by getSession below
+    if(event==='SIGNED_IN'){
+      user=session?.user||null;
+      if(user){showApp();syncNow();}
+    }else if(event==='SIGNED_OUT'){
+      user=null;setSync('off');
+      $('#acctchip').classList.add('hidden');$('#tabs').classList.remove('pushed');
+      authMode='signin';showLogin();
+    }else if(session?.user){
+      user=session.user; // token refresh — keep user current, don't re-route
+    }
+  });
+
+  const {data:{session}}=await sb.auth.getSession();
+  user=session?.user||null;
+  if(user){showApp();await syncNow();}
+  else{showLogin();}
+
+  // Re-sync when the app regains focus or connectivity
+  window.addEventListener('online',()=>{if(user)syncNow()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user)syncNow()});
 })();
 </script>
 </body>
