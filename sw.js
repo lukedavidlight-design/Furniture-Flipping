@@ -1,4 +1,4 @@
-const CACHE = 'flip-ledger-v3';
+const CACHE = 'flip-ledger-v6';
 const CORE = [
   './',
   './index.html',

@@ -197,6 +197,29 @@ legend{font-family:var(--serif);font-size:16px;font-weight:600;margin-bottom:10p
 .toast{position:fixed;left:50%;bottom:calc(94px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(8px);background:var(--ink);color:#fff;font-family:var(--mono);font-size:12px;padding:10px 16px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:200;white-space:nowrap}
 .toast.show{opacity:1;transform:translateX(-50%)}
 
+/* ---------- Lightbox ---------- */
+.lightbox{position:fixed;inset:0;background:rgba(11,17,29,.94);z-index:150;display:flex;align-items:center;justify-content:center;touch-action:pan-y}
+.lightbox img{max-width:94vw;max-height:82vh;border-radius:10px;object-fit:contain}
+.lightbox .lb-x{position:absolute;top:calc(14px + env(safe-area-inset-top));right:16px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center}
+.lightbox .lb-count{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:#fff;font-family:var(--mono);font-size:12px;background:rgba(255,255,255,.12);padding:5px 13px;border-radius:99px}
+.lightbox .lb-nav{position:absolute;top:0;bottom:0;width:30%;}
+.lightbox .lb-prev{left:0}.lightbox .lb-next{right:0}
+
+/* ---------- Sort select ---------- */
+.sortsel{font-family:var(--mono);font-size:11.5px;padding:7px 10px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--muted);-webkit-appearance:none;appearance:none;margin-left:auto}
+
+/* ---------- Monthly chart ---------- */
+.chartcard{padding:15px 16px 11px;margin-bottom:16px}
+.chart{display:flex;gap:9px;height:92px;margin-top:10px}
+.chart .col{flex:1;display:flex;flex-direction:column}
+.chart .barzone{flex:1;position:relative}
+.chart .zline{position:absolute;left:-4px;right:-4px;height:1px;background:var(--line)}
+.chart .bar{position:absolute;left:12%;right:12%;border-radius:4px;min-height:2px}
+.chart .bar.pos{background:var(--blue)}
+.chart .bar.neg{background:var(--red)}
+.chart .mlab{font-family:var(--mono);font-size:9.5px;color:var(--muted);text-align:center;margin-top:6px}
+.days-tag{font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:3px}
+
 .hidden{display:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
@@ -256,7 +279,7 @@ const SUPABASE_ANON_KEY = (window.SUPABASE_ANON_KEY || "YOUR-PUBLISHABLE-KEY");
 </script>
 <script>
 /* ================= Storage: IndexedDB cache + Supabase cloud ================= */
-const DB_NAME='flip-ledger', DB_VER=1;
+const DB_NAME='flip-ledger', DB_VER=2;
 let _db=null;
 function openDB(){
   return new Promise((res,rej)=>{
@@ -265,11 +288,15 @@ function openDB(){
       const d=r.result;
       if(!d.objectStoreNames.contains('pieces'))d.createObjectStore('pieces',{keyPath:'id'});
       if(!d.objectStoreNames.contains('supplies'))d.createObjectStore('supplies',{keyPath:'id'});
+      if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta',{keyPath:'id'});
     };
     r.onsuccess=()=>{_db=r.result;res(_db)};
     r.onerror=()=>rej(r.error);
   });
 }
+function metaGet(id){return new Promise(res=>{try{const t=_db.transaction('meta').objectStore('meta').get(id);t.onsuccess=()=>res(t.result||null);t.onerror=()=>res(null)}catch(e){res(null)}})}
+function metaPut(obj){return new Promise(res=>{try{const t=_db.transaction('meta','readwrite').objectStore('meta').put(obj);t.onsuccess=()=>res();t.onerror=()=>res()}catch(e){res()}})}
+function metaDel(id){return new Promise(res=>{try{const t=_db.transaction('meta','readwrite').objectStore('meta').delete(id);t.onsuccess=()=>res();t.onerror=()=>res()}catch(e){res()}})}
 function idbAll(store){return new Promise((res,rej)=>{const t=_db.transaction(store).objectStore(store).getAll();t.onsuccess=()=>res(t.result||[]);t.onerror=()=>rej(t.error)})}
 function idbPut(store,obj){return new Promise((res,rej)=>{const t=_db.transaction(store,'readwrite').objectStore(store).put(obj);t.onsuccess=()=>res();t.onerror=()=>rej(t.error)})}
 function idbDel(store,id){return new Promise((res,rej)=>{const t=_db.transaction(store,'readwrite').objectStore(store).delete(id);t.onsuccess=()=>res();t.onerror=()=>rej(t.error)})}
@@ -335,7 +362,7 @@ async function syncNow(){await pushDirty();await pullAll();render();if(detailId)
 
 /* ================= State ================= */
 let pieces=[],supplies=[];
-let tab='overview',period='all',customFrom='',customTo='',rankMode='category',pieceFilter='all',searchQ='';
+let tab='overview',period='all',customFrom='',customTo='',rankMode='category',pieceFilter='all',searchQ='',pieceSort='newest';
 let detailId=null,editingId=null,returnTo='pieces';
 
 /* ================= Helpers ================= */
@@ -363,11 +390,13 @@ function inPeriod(dateStr){
 }
 const daysBetween=(a,b)=>Math.max(0,Math.round((new Date(b)-new Date(a))/86400000));
 
-/* ================= Accounting ================= */
+/* ================= Accounting =================
+   Full-cost model: every piece counts purchase + materials + misc in ALL
+   totals. The Supplies tab is a reference log only — excluded from money
+   math so material purchases aren't double-counted. */
 const matTotal=p=>(p.materials||[]).reduce((s,m)=>s+num(m.amount),0);
 const fullCost=p=>num(p.purchasePrice)+matTotal(p)+num(p.miscExpenses);
-const fullProfit=p=>num(p.salePrice)-fullCost(p);           // per-piece only (materials included)
-const cashProfit=p=>num(p.salePrice)-num(p.purchasePrice);  // dashboard-level (no double count)
+const fullProfit=p=>num(p.salePrice)-fullCost(p);
 const hoursOf=p=>num(p.laborHours)+num(p.driveTime)/60;
 const thumbOf=p=>(p.afterPhotos&&p.afterPhotos[0])||(p.beforePhotos&&p.beforePhotos[0])||null;
 
@@ -377,15 +406,17 @@ function stats(){
   const sup=supplies.filter(s=>inPeriod(s.date));
   const revenue=sold.reduce((s,p)=>s+num(p.salePrice),0);
   const furniture=bought.reduce((s,p)=>s+num(p.purchasePrice),0);
-  const supTotal=sup.reduce((s,x)=>s+num(x.amount),0);
+  const matsMisc=bought.reduce((s,p)=>s+matTotal(p)+num(p.miscExpenses),0);
+  const costs=furniture+matsMisc;
+  const supTotal=sup.reduce((s,x)=>s+num(x.amount),0); // log only, not in totals
   const inv=pieces.filter(p=>p.status!=='sold'&&inPeriod(p.purchaseDate));
-  const invTotal=inv.reduce((s,p)=>s+num(p.purchasePrice),0);
-  const realized=sold.reduce((s,p)=>s+cashProfit(p),0);
+  const invTotal=inv.reduce((s,p)=>s+fullCost(p),0);
+  const realized=sold.reduce((s,p)=>s+fullProfit(p),0);
   const withDates=sold.filter(p=>p.purchaseDate&&p.saleDate);
   const avgDays=withDates.length?withDates.reduce((s,p)=>s+daysBetween(p.purchaseDate,p.saleDate),0)/withDates.length:null;
   const hrs=sold.reduce((s,p)=>s+hoursOf(p),0);
   const pph=hrs>0?realized/hrs:null;
-  return{sold,bought,sup,inv,revenue,furniture,supTotal,invTotal,realized,avgDays,hrs,pph,net:revenue-furniture-supTotal};
+  return{sold,bought,sup,inv,revenue,furniture,matsMisc,costs,supTotal,invTotal,realized,avgDays,hrs,pph,net:revenue-costs};
 }
 
 /* ================= Tabs / routing ================= */
@@ -433,6 +464,33 @@ function openModal({title,bodyHTML,actions=[],onOpen}){
   if(onOpen)onOpen(ov);
   return{el:ov,close};
 }
+function openLightbox(photos,start=0){
+  if(!photos.length)return;
+  let i=start;
+  const lb=document.createElement('div');lb.className='lightbox';
+  lb.innerHTML=`<img src="${photos[i]}" alt="Photo">
+    <button class="lb-nav lb-prev" aria-label="Previous"></button>
+    <button class="lb-nav lb-next" aria-label="Next"></button>
+    <button class="lb-x" aria-label="Close">✕</button>
+    <div class="lb-count"></div>`;
+  const img=$('img',lb),count=$('.lb-count',lb);
+  const show=()=>{img.src=photos[i];count.textContent=(i+1)+' / '+photos.length;count.style.display=photos.length>1?'':'none'};
+  const step=d=>{i=(i+d+photos.length)%photos.length;show()};
+  show();
+  $('.lb-x',lb).addEventListener('click',()=>lb.remove());
+  $('.lb-prev',lb).addEventListener('click',()=>step(-1));
+  $('.lb-next',lb).addEventListener('click',()=>step(1));
+  lb.addEventListener('click',e=>{if(e.target===lb)lb.remove()});
+  let tx=null;
+  lb.addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});
+  lb.addEventListener('touchend',e=>{
+    if(tx===null)return;
+    const dx=e.changedTouches[0].clientX-tx;tx=null;
+    if(Math.abs(dx)>40)step(dx<0?1:-1);
+  });
+  document.body.appendChild(lb);
+}
+
 function uiConfirm(title,msg,confirmLabel='Delete'){
   return new Promise(res=>{
     openModal({title,bodyHTML:`<p class="msg">${esc(msg)}</p>`,actions:[
@@ -452,7 +510,7 @@ function renderOverview(){
   const tiles=[
     {k:'revenue',label:'Revenue',val:fmt$(s.revenue)},
     {k:'furniture',label:'Furniture',val:fmt$(s.furniture)},
-    {k:'supplies',label:'Supplies',val:fmt$(s.supTotal)},
+    {k:'materials',label:'Materials & Misc',val:fmt$(s.matsMisc)},
     {k:'inventory',label:'Inventory',val:fmt$(s.invTotal)},
     {k:'realized',label:'Realized Profit',val:fmt$(s.realized),cls:s.realized>=0?'pos':'neg'},
     {k:'avgdays',label:'Avg. Time to Sell',val:s.avgDays==null?'—':Math.round(s.avgDays)+'d'},
@@ -486,6 +544,7 @@ function renderOverview(){
         <div class="val ${t.cls||''}">${t.val}</div>
       </button>`).join('')}
     </div>
+    ${monthlyChartHTML()}
     <div class="section-h">
       <h2>Profit by ${rankMode==='category'?'Category':'Source'}</h2>
       <div class="toggle2">
@@ -537,9 +596,43 @@ function customRangeDialog(){
   ],onOpen:ov=>{$('#cr-from',ov).focus()}});
 }
 
+function monthlyChartHTML(){
+  // Last 6 months net (revenue − purchases − supplies), independent of the period filter
+  const months=[];
+  const now=new Date();
+  for(let k=5;k>=0;k--){
+    const d=new Date(now.getFullYear(),now.getMonth()-k,1);
+    months.push({key:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),
+      label:d.toLocaleDateString('en-US',{month:'short'}),val:0});
+  }
+  const bucket=key=>months.find(m=>m.key===key);
+  pieces.forEach(p=>{
+    if(p.status==='sold'&&p.saleDate){const b=bucket(p.saleDate.slice(0,7));if(b)b.val+=num(p.salePrice)}
+    if(p.purchaseDate){const b=bucket(p.purchaseDate.slice(0,7));if(b)b.val-=fullCost(p)}
+  });
+  if(!months.some(m=>m.val!==0))return'';
+  const posMax=Math.max(0,...months.map(m=>m.val));
+  const negMax=Math.max(0,...months.map(m=>-m.val));
+  const span=(posMax+negMax)||1;
+  const zero=negMax/span*100; // % from bottom
+  return`<div class="card chartcard">
+    <div class="eyebrow">Net by Month · Last 6 Months</div>
+    <div class="chart">
+      ${months.map(m=>{
+        const h=Math.abs(m.val)/span*100;
+        const style=m.val>=0?`bottom:${zero}%;height:${h}%`:`bottom:${zero-h}%;height:${h}%`;
+        return`<div class="col"><div class="barzone">
+          <div class="zline" style="bottom:${zero}%"></div>
+          ${m.val!==0?`<div class="bar ${m.val>=0?'pos':'neg'}" style="${style}" title="${fmt$(m.val)}"></div>`:''}
+        </div><div class="mlab">${m.label}</div></div>`;
+      }).join('')}
+    </div>
+  </div>`;
+}
+
 function openBreakdown(kind){
   const s=stats();
-  const titles={net:'Net Cash Flow',revenue:'Revenue',furniture:'Furniture Purchases',supplies:'Materials & Supplies',inventory:'Unsold Inventory',realized:'Realized Profit',avgdays:'Time to Sell',pph:'Profit per Hour'};
+  const titles={net:'Net Cash Flow',revenue:'Revenue',furniture:'Furniture Purchases',materials:'Materials & Misc',inventory:'Unsold Inventory',realized:'Realized Profit',avgdays:'Time to Sell',pph:'Profit per Hour'};
   let rows=[];
   const pieceRow=(p,amt,sub,cls='')=>`<button class="bd-row" data-piece="${p.id}">
     <div class="nm">${esc(p.name)}<span class="sub">${esc(sub)}</span></div>
@@ -547,15 +640,15 @@ function openBreakdown(kind){
   if(kind==='net'){
     rows=[`<div class="bd-row"><div class="nm">Revenue<span class="sub">${s.sold.length} pieces sold</span></div><div class="amt pos">${fmt$(s.revenue)}</div></div>`,
       `<div class="bd-row"><div class="nm">Furniture purchases<span class="sub">${s.bought.length} pieces</span></div><div class="amt neg">−${fmt$(s.furniture)}</div></div>`,
-      `<div class="bd-row"><div class="nm">Bulk supplies<span class="sub">${s.sup.length} purchases</span></div><div class="amt neg">−${fmt$(s.supTotal)}</div></div>`,
+      `<div class="bd-row"><div class="nm">Materials & misc<span class="sub">logged on pieces</span></div><div class="amt neg">−${fmt$(s.matsMisc)}</div></div>`,
       `<div class="bd-row"><div class="nm" style="font-weight:700">Net cash flow</div><div class="amt ${s.net>=0?'pos':'neg'}">${fmt$(s.net)}</div></div>`];
   }else if(kind==='revenue'){rows=s.sold.map(p=>pieceRow(p,fmt$(num(p.salePrice)),'Sold '+fmtDate(p.saleDate)));}
   else if(kind==='furniture'){rows=s.bought.map(p=>pieceRow(p,fmt$(num(p.purchasePrice)),'Bought '+fmtDate(p.purchaseDate)));}
-  else if(kind==='supplies'){rows=s.sup.map(x=>`<div class="bd-row"><div class="nm">${esc(x.name)}<span class="sub">${fmtDate(x.date)}</span></div><div class="amt">${fmt$(num(x.amount))}</div></div>`);}
-  else if(kind==='inventory'){rows=s.inv.map(p=>pieceRow(p,fmt$(num(p.purchasePrice)),'In stock since '+fmtDate(p.purchaseDate)));}
-  else if(kind==='realized'){rows=s.sold.map(p=>pieceRow(p,fmt$(cashProfit(p)),fmt$(num(p.salePrice))+' − '+fmt$(num(p.purchasePrice))+' purchase',cashProfit(p)>=0?'pos':'neg'));}
+  else if(kind==='materials'){rows=s.bought.filter(p=>matTotal(p)+num(p.miscExpenses)>0).map(p=>pieceRow(p,fmt$(matTotal(p)+num(p.miscExpenses)),(p.materials||[]).map(m=>m.name).join(', ')||'Misc'));}
+  else if(kind==='inventory'){rows=s.inv.map(p=>pieceRow(p,fmt$(fullCost(p)),'In stock since '+fmtDate(p.purchaseDate)));}
+  else if(kind==='realized'){rows=s.sold.map(p=>pieceRow(p,fmt$(fullProfit(p)),fmt$(num(p.salePrice))+' − '+fmt$(fullCost(p))+' cost',fullProfit(p)>=0?'pos':'neg'));}
   else if(kind==='avgdays'){rows=s.sold.filter(p=>p.purchaseDate&&p.saleDate).map(p=>pieceRow(p,daysBetween(p.purchaseDate,p.saleDate)+'d',fmtDate(p.purchaseDate)+' → '+fmtDate(p.saleDate)));}
-  else if(kind==='pph'){rows=s.sold.map(p=>{const h=hoursOf(p);return pieceRow(p,h>0?fmt$(cashProfit(p)/h)+'/hr':'—',h.toFixed(1)+' hrs · '+fmt$(cashProfit(p))+' profit',h>0&&cashProfit(p)/h>=0?'pos':'')});}
+  else if(kind==='pph'){rows=s.sold.map(p=>{const h=hoursOf(p);return pieceRow(p,h>0?fmt$(fullProfit(p)/h)+'/hr':'—',h.toFixed(1)+' hrs · '+fmt$(fullProfit(p))+' profit',h>0&&fullProfit(p)/h>=0?'pos':'')});}
   const m=openModal({title:titles[kind],bodyHTML:rows.length?rows.join(''):`<div class="emptystate"><p>Nothing to show for this period.</p></div>`});
   $$('[data-piece]',m.el).forEach(b=>b.addEventListener('click',()=>{m.close();showDetail(b.dataset.piece,'overview')}));
 }
@@ -587,12 +680,19 @@ function exportCSV(){
 /* ================= Pieces list ================= */
 function renderPieces(){
   const q=searchQ.trim().toLowerCase();
+  const potential=p=>p.status==='sold'?fullProfit(p):(p.listingPrice!=null&&p.listingPrice!==''?num(p.listingPrice)-fullCost(p):-fullCost(p));
+  const sorts={
+    newest:(a,b)=>(b.purchaseDate||'').localeCompare(a.purchaseDate||''),
+    oldest:(a,b)=>(a.purchaseDate||'').localeCompare(b.purchaseDate||''),
+    profit:(a,b)=>potential(b)-potential(a),
+    name:(a,b)=>(a.name||'').localeCompare(b.name||'')
+  };
   let list=pieces.filter(p=>{
     if(pieceFilter==='stock'&&p.status==='sold')return false;
     if(pieceFilter==='sold'&&p.status!=='sold')return false;
     if(q&&![p.name,p.category,p.source].some(f=>(f||'').toLowerCase().includes(q)))return false;
     return true;
-  }).sort((a,b)=>(b.purchaseDate||'').localeCompare(a.purchaseDate||''));
+  }).sort(sorts[pieceSort]||sorts.newest);
 
   $('#view-pieces').innerHTML=`
     <div class="searchbar">
@@ -601,13 +701,19 @@ function renderPieces(){
     </div>
     <div class="chips">
       ${[['all','ALL'],['stock','IN STOCK'],['sold','SOLD']].map(([k,l])=>`<button data-f="${k}" class="${pieceFilter===k?'active':''}">${l}</button>`).join('')}
+      <select class="sortsel" id="sortsel">
+        <option value="newest" ${pieceSort==='newest'?'selected':''}>NEWEST</option>
+        <option value="oldest" ${pieceSort==='oldest'?'selected':''}>OLDEST</option>
+        <option value="profit" ${pieceSort==='profit'?'selected':''}>PROFIT</option>
+        <option value="name" ${pieceSort==='name'?'selected':''}>NAME</option>
+      </select>
     </div>
     <div class="piecelist">
       ${list.length?list.map(p=>{
         const th=thumbOf(p);
         const right=p.status==='sold'
           ?`<div class="money ${fullProfit(p)>=0?'pos':'neg'}">${fmt$(fullProfit(p))}</div><span class="pill sold">Sold</span>`
-          :`<div class="money">${p.listingPrice!=null&&p.listingPrice!==''?fmt$(num(p.listingPrice)):fmt$(num(p.purchasePrice))}</div><span class="pill stock">In stock</span>`;
+          :`<div class="money">${p.listingPrice!=null&&p.listingPrice!==''?fmt$(num(p.listingPrice)):fmt$(num(p.purchasePrice))}</div><span class="pill stock">In stock</span><div class="days-tag">${daysBetween(p.purchaseDate,todayISO())}d listed</div>`;
         return`<div class="swipewrap" data-id="${p.id}">
           <div class="swipeactions">
             ${p.status!=='sold'?`<button class="sold" data-qsold="${p.id}">✓<br>SOLD</button>`:''}
@@ -626,6 +732,7 @@ function renderPieces(){
   const si=$('#search');
   si.addEventListener('input',()=>{searchQ=si.value;renderPieces();const s2=$('#search');s2.focus();s2.setSelectionRange(s2.value.length,s2.value.length)});
   $$('.chips button',$('#view-pieces')).forEach(b=>b.addEventListener('click',()=>{pieceFilter=b.dataset.f;renderPieces()}));
+  $('#sortsel').addEventListener('change',e=>{pieceSort=e.target.value;renderPieces()});
   $$('[data-open]',$('#view-pieces')).forEach(b=>b.addEventListener('click',e=>{
     const wrap=b.closest('.swipewrap');
     if(wrap._open){closeSwipe(wrap);return}
@@ -678,11 +785,16 @@ function markSoldDialog(id){
   `,actions:[
     {label:'Cancel',style:'ghost'},
     {label:'Mark Sold',style:'green',onClick:(ov)=>{
-      const price=num($('#ms-price',ov).value);
+      const v=$('#ms-price',ov).value;
+      if(v===''){toast('Enter the sale price');$('#ms-price',ov).focus();return false}
+      const price=num(v);
       p.status='sold';p.salePrice=price;p.saleDate=$('#ms-date',ov).value||todayISO();
       dbPut('pieces',p).then(()=>{toast('Sold — '+fmt$(price));render();if(detailId===p.id)renderDetail()});
     }}
-  ],onOpen:ov=>{$('#ms-price',ov).focus()}});
+  ],onOpen:ov=>{
+    const pr=$('#ms-price',ov);pr.focus();
+    pr.addEventListener('keydown',e=>{if(e.key==='Enter')$$('.mf .btn',ov).pop().click()});
+  }});
 }
 function priceChangeDialog(id){
   const p=pieces.find(x=>x.id===id);if(!p)return;
@@ -724,7 +836,7 @@ function renderDetail(){
     <div class="card dt-head">
       <h2>${esc(p.name)}</h2>
       <div class="meta">${esc(p.category||'—')} · ${esc(p.source||'—')} · bought ${fmtDate(p.purchaseDate)}</div>
-      <div style="margin-top:8px">${sold?`<span class="pill sold">Sold ${fmtDate(p.saleDate)}</span>`:`<span class="pill stock">In stock</span>`}</div>
+      <div style="margin-top:8px">${sold?`<span class="pill sold">Sold ${fmtDate(p.saleDate)}</span>`:`<span class="pill stock">In stock · ${daysBetween(p.purchaseDate,todayISO())}d</span>`}</div>
     </div>
 
     <div class="card kv">
@@ -743,8 +855,11 @@ function renderDetail(){
     <div class="dt-actions">
       ${!sold?`<button class="btn green" id="dt-sold">✓ MARK AS SOLD</button>
       <button class="btn primary" id="dt-price">LOG PRICE CHANGE</button>`:''}
-      <button class="btn ghost ${sold?'':'wide'}" id="dt-edit">✎ EDIT DETAILS</button>
-      <button class="btn danger ${sold?'':'wide'}" id="dt-del">DELETE PIECE</button>
+      <button class="btn ghost" id="dt-edit">✎ EDIT DETAILS</button>
+      <button class="btn ghost" id="dt-dup">⧉ DUPLICATE</button>
+      ${sold?`<button class="btn ghost" id="dt-unsell">↩ RETURN TO IN STOCK</button>
+      <button class="btn danger" id="dt-del">DELETE PIECE</button>`
+      :`<button class="btn danger wide" id="dt-del">DELETE PIECE</button>`}
     </div>
 
     ${hist.length?`<div class="section-h"><h2>Price History</h2></div>
@@ -770,6 +885,23 @@ function renderDetail(){
   $('#backbtn').addEventListener('click',()=>showTab(returnTo==='overview'?'overview':'pieces'));
   if(!sold){$('#dt-sold').addEventListener('click',()=>markSoldDialog(p.id));$('#dt-price').addEventListener('click',()=>priceChangeDialog(p.id));}
   $('#dt-edit').addEventListener('click',()=>showForm(p.id));
+  $('#dt-dup').addEventListener('click',async()=>{
+    const copy=JSON.parse(JSON.stringify(p));
+    copy.id=uid();copy.name=p.name+' (copy)';copy.status='stock';
+    delete copy.salePrice;delete copy.saleDate;delete copy._dirty;
+    copy.createdAt=Date.now();
+    copy.priceHistory=copy.listingPrice!=null&&copy.listingPrice!==''?[{date:todayISO(),price:num(copy.listingPrice)}]:[];
+    pieces.push(copy);
+    await dbPut('pieces',copy);
+    toast('Duplicated — edit the copy');
+    showForm(copy.id);
+  });
+  if(sold)$('#dt-unsell').addEventListener('click',async()=>{
+    const ok=await uiConfirm('Return to In Stock',`Undo the sale of “${p.name}”? The sale price and date will be cleared.`,'Return to Stock');
+    if(!ok)return;
+    p.status='stock';delete p.salePrice;delete p.saleDate;
+    await dbPut('pieces',p);toast('Back in stock');renderDetail();render();
+  });
   $('#dt-del').addEventListener('click',()=>deletePiece(p.id));
   ['before','after'].forEach(side=>{
     const input=$('#file-'+side);
@@ -787,6 +919,8 @@ function renderDetail(){
     p[b.dataset.side].splice(+b.dataset.i,1);
     await dbPut('pieces',p);renderDetail();
   }));
+  $$('#grid-before .cell img',$('#view-detail')).forEach((im,i)=>im.addEventListener('click',()=>openLightbox(p.beforePhotos||[],i)));
+  $$('#grid-after .cell img',$('#view-detail')).forEach((im,i)=>im.addEventListener('click',()=>openLightbox(p.afterPhotos||[],i)));
   const nb=$('#dt-notes');
   let nt;nb.addEventListener('input',()=>{clearTimeout(nt);nt=setTimeout(async()=>{p.notes=nb.value;await dbPut('pieces',p);toast('Notes saved')},900)});
 }
@@ -815,34 +949,41 @@ function compressImage(file){
 
 /* ================= Add / Edit form ================= */
 let formPhotos={before:[],after:[]};
-function renderForm(){
+async function renderForm(){
   const p=editingId?pieces.find(x=>x.id===editingId):null;
-  formPhotos={before:p?[...(p.beforePhotos||[])]:[],after:p?[...(p.afterPhotos||[])]:[]};
-  const mats=p?(p.materials||[]).map(m=>({...m})):[];
+  const draft=(!p)?await metaGet('newPieceDraft'):null;
+  const d=draft||{};
+  formPhotos={before:p?[...(p.beforePhotos||[])]:[...(d.beforePhotos||[])],after:p?[...(p.afterPhotos||[])]:[...(d.afterPhotos||[])]};
+  const mats=p?(p.materials||[]).map(m=>({...m})):(d.materials||[]).map(m=>({...m}));
+  const sold=p&&p.status==='sold';
   $('#view-form').innerHTML=`
     <div class="backbar"><button id="form-back">← Cancel</button></div>
     <div class="card formcard">
       <legend>${p?'Edit Piece':'New Piece'}</legend>
-      <div class="field"><label>Name *</label><input id="f-name" value="${esc(p?.name||'')}" placeholder="French Provincial coffee table"></div>
+      <div class="field"><label>Name *</label><input id="f-name" value="${esc(p?.name||d.name||'')}" placeholder="French Provincial coffee table"></div>
       <div class="grid2">
-        <div class="field"><label>Category</label><input id="f-cat" value="${esc(p?.category||'')}" placeholder="coffee table" list="cats"><datalist id="cats">${[...new Set(pieces.map(x=>x.category).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
-        <div class="field"><label>Source</label><input id="f-src" value="${esc(p?.source||'')}" placeholder="FB Marketplace" list="srcs"><datalist id="srcs">${[...new Set(pieces.map(x=>x.source).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+        <div class="field"><label>Category</label><input id="f-cat" value="${esc(p?.category||d.category||'')}" placeholder="coffee table" list="cats"><datalist id="cats">${[...new Set(pieces.map(x=>x.category).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+        <div class="field"><label>Source</label><input id="f-src" value="${esc(p?.source||d.source||'')}" placeholder="FB Marketplace" list="srcs"><datalist id="srcs">${[...new Set(pieces.map(x=>x.source).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
       </div>
       <div class="grid2">
-        <div class="field"><label>Purchase price ($)</label><input id="f-price" type="number" inputmode="decimal" step="0.01" value="${p?.purchasePrice??''}" placeholder="20"></div>
-        <div class="field"><label>Purchase date</label><input id="f-pdate" type="date" value="${p?.purchaseDate||todayISO()}"></div>
+        <div class="field"><label>Purchase price ($)</label><input id="f-price" type="number" inputmode="decimal" step="0.01" value="${p?.purchasePrice??d.purchasePrice??''}" placeholder="20"></div>
+        <div class="field"><label>Purchase date</label><input id="f-pdate" type="date" value="${p?.purchaseDate||d.purchaseDate||todayISO()}"></div>
       </div>
+      ${sold?`<div class="grid2">
+        <div class="field"><label>Sale price ($)</label><input id="f-sale" type="number" inputmode="decimal" step="0.01" value="${p.salePrice??''}"></div>
+        <div class="field"><label>Sale date</label><input id="f-sdate" type="date" value="${p.saleDate||todayISO()}"></div>
+      </div>`:''}
       <div class="field"><label>Materials used</label>
         <div id="matlist"></div>
         <button class="addline" id="addmat">＋ Add material line</button>
       </div>
       <div class="grid2">
-        <div class="field"><label>Misc expenses ($)</label><input id="f-misc" type="number" inputmode="decimal" step="0.01" value="${p?.miscExpenses??''}" placeholder="0"></div>
-        <div class="field"><label>Listing price ($)</label><input id="f-list" type="number" inputmode="decimal" step="0.01" value="${p?.listingPrice??''}" placeholder="150"></div>
+        <div class="field"><label>Misc expenses ($)</label><input id="f-misc" type="number" inputmode="decimal" step="0.01" value="${p?.miscExpenses??d.miscExpenses??''}" placeholder="0"></div>
+        <div class="field"><label>Listing price ($)</label><input id="f-list" type="number" inputmode="decimal" step="0.01" value="${p?.listingPrice??d.listingPrice??''}" placeholder="150"></div>
       </div>
       <div class="grid2">
-        <div class="field"><label>Drive time (min)</label><input id="f-drive" type="number" inputmode="numeric" value="${p?.driveTime??''}" placeholder="30"></div>
-        <div class="field"><label>Labor hours</label><input id="f-labor" type="number" inputmode="decimal" step="0.25" value="${p?.laborHours??''}" placeholder="6"></div>
+        <div class="field"><label>Drive time (min)</label><input id="f-drive" type="number" inputmode="numeric" value="${p?.driveTime??d.driveTime??''}" placeholder="30"></div>
+        <div class="field"><label>Labor hours</label><input id="f-labor" type="number" inputmode="decimal" step="0.25" value="${p?.laborHours??d.laborHours??''}" placeholder="6"></div>
       </div>
       <div class="field"><label>Before photos</label>
         <div class="photogrid" id="fp-before"></div>
@@ -850,26 +991,52 @@ function renderForm(){
       <div class="field"><label>After photos</label>
         <div class="photogrid" id="fp-after"></div>
         <input type="file" id="ff-after" accept="image/*" multiple class="hidden"></div>
-      <div class="field"><label>Notes</label><textarea id="f-notes" rows="3" placeholder="Where you found it, condition…">${esc(p?.notes||'')}</textarea></div>
+      <div class="field"><label>Notes</label><textarea id="f-notes" rows="3" placeholder="Where you found it, condition…">${esc(p?.notes||d.notes||'')}</textarea></div>
       <div class="formfoot">
         <button class="btn ghost" id="form-cancel">CANCEL</button>
         <button class="btn primary" id="form-save">${p?'SAVE CHANGES':'ADD PIECE'}</button>
       </div>
     </div>
   `;
+  if(draft)toast('Draft restored');
+  /* ---- draft auto-save (new pieces only) ---- */
+  let draftTimer=null;
+  function collectDraft(){
+    return{id:'newPieceDraft',
+      name:$('#f-name').value,category:$('#f-cat').value,source:$('#f-src').value,
+      purchasePrice:$('#f-price').value,purchaseDate:$('#f-pdate').value,
+      miscExpenses:$('#f-misc').value,listingPrice:$('#f-list').value,
+      driveTime:$('#f-drive').value,laborHours:$('#f-labor').value,
+      notes:$('#f-notes').value,
+      materials:mats.map(m=>({...m})),
+      beforePhotos:[...formPhotos.before],afterPhotos:[...formPhotos.after]};
+  }
+  function scheduleDraft(){
+    if(p)return; // only for new pieces
+    clearTimeout(draftTimer);
+    draftTimer=setTimeout(()=>{metaPut(collectDraft())},500);
+  }
+  if(!p){
+    $('.formcard',$('#view-form')).addEventListener('input',scheduleDraft);
+    $('.formcard',$('#view-form')).addEventListener('change',scheduleDraft);
+    // if the app is backgrounded/killed mid-typing, write the draft NOW
+    window._draftFlush=()=>{clearTimeout(draftTimer);metaPut(collectDraft())};
+  }else{
+    window._draftFlush=null;
+  }
   // materials editor
   const matlist=$('#matlist');
   function drawMats(){
     matlist.innerHTML=mats.map((m,i)=>`<div class="matrow">
       <input class="mname" data-i="${i}" data-k="name" value="${esc(m.name||'')}" placeholder="Stain">
-      <input class="mamt" data-i="${i}" data-k="amount" type="number" inputmode="decimal" step="0.01" value="${m.amount??''}" placeholder="$">
+      <input class="mamt" data-i="${i}" data-k="amount" type="number" inputmode="decimal" step="0.01" min="0" value="${m.amount??''}" placeholder="0">
       <button class="rmmat" data-rm="${i}" aria-label="Remove line">✕</button>
     </div>`).join('');
     $$('input',matlist).forEach(inp=>inp.addEventListener('input',()=>{mats[+inp.dataset.i][inp.dataset.k]=inp.dataset.k==='amount'?inp.value:inp.value}));
-    $$('[data-rm]',matlist).forEach(b=>b.addEventListener('click',()=>{mats.splice(+b.dataset.rm,1);drawMats()}));
+    $$('[data-rm]',matlist).forEach(b=>b.addEventListener('click',()=>{mats.splice(+b.dataset.rm,1);drawMats();scheduleDraft()}));
   }
   drawMats();
-  $('#addmat').addEventListener('click',()=>{mats.push({name:'',amount:''});drawMats();const last=$$('.mname',matlist).pop();if(last)last.focus()});
+  $('#addmat').addEventListener('click',()=>{mats.push({name:'',amount:''});drawMats();scheduleDraft();const last=$$('.mname',matlist).pop();if(last)last.focus()});
   // photos
   ['before','after'].forEach(side=>{
     const grid=$('#fp-'+side),input=$('#ff-'+side);
@@ -877,16 +1044,19 @@ function renderForm(){
       grid.innerHTML=formPhotos[side].map((src,i)=>`<div class="cell"><img src="${src}" alt=""><button class="rm" data-i="${i}" aria-label="Remove">✕</button></div>`).join('')
         +`<button class="addphoto" type="button"><span>＋</span>ADD</button>`;
       $('.addphoto',grid).addEventListener('click',()=>input.click());
-      $$('.rm',grid).forEach(b=>b.addEventListener('click',()=>{formPhotos[side].splice(+b.dataset.i,1);draw()}));
+      $$('.rm',grid).forEach(b=>b.addEventListener('click',()=>{formPhotos[side].splice(+b.dataset.i,1);draw();scheduleDraft()}));
     }
     draw();
     input.addEventListener('change',async()=>{
       const imgs=await Promise.all([...input.files].map(compressImage));
       formPhotos[side]=formPhotos[side].concat(imgs.filter(Boolean));
-      input.value='';draw();
+      input.value='';draw();scheduleDraft();
     });
   });
-  const bail=()=>{if(editingId){showDetail(editingId,returnTo)}else showTab('pieces')};
+  const bail=async()=>{
+    if(!p){clearTimeout(draftTimer);window._draftFlush=null;await metaDel('newPieceDraft')}
+    if(editingId){showDetail(editingId,returnTo)}else showTab('pieces')
+  };
   $('#form-back').addEventListener('click',bail);
   $('#form-cancel').addEventListener('click',bail);
   $('#form-save').addEventListener('click',async()=>{
@@ -909,8 +1079,14 @@ function renderForm(){
       beforePhotos:formPhotos.before,afterPhotos:formPhotos.after,
       notes:$('#f-notes').value
     });
+    if(sold){
+      const sv=$('#f-sale').value;
+      obj.salePrice=sv===''?obj.salePrice:num(sv);
+      obj.saleDate=$('#f-sdate').value||obj.saleDate;
+    }
     if(!p)pieces.push(obj);
     await dbPut('pieces',obj);
+    if(!p){clearTimeout(draftTimer);window._draftFlush=null;await metaDel('newPieceDraft')}
     toast(p?'Changes saved':'Piece added');
     if(p)showDetail(obj.id,returnTo);else showTab('pieces');
   });
@@ -922,7 +1098,7 @@ function renderSupplies(){
   const total=list.reduce((s,x)=>s+num(x.amount),0);
   $('#view-supplies').innerHTML=`
     <div class="card" style="padding:16px 18px;margin-bottom:14px">
-      <div class="eyebrow">Supplies Total</div>
+      <div class="eyebrow">Supplies Log · reference only, not in totals</div>
       <div style="font-family:var(--sans);font-weight:700;font-size:26px;margin-top:5px">${fmt$(total)}</div>
     </div>
     <div class="card formcard" style="margin-bottom:14px">
@@ -936,7 +1112,7 @@ function renderSupplies(){
     </div>
     <div class="card">
       ${list.length?list.map(x=>`<div class="supplyrow">
-        <div style="flex:1;min-width:0"><div class="nm">${esc(x.name)}</div><div class="dt">${fmtDate(x.date)}</div></div>
+        <button style="flex:1;min-width:0;text-align:left;padding:0" data-edit="${x.id}"><div class="nm">${esc(x.name)}</div><div class="dt">${fmtDate(x.date)}</div></button>
         <div class="amt">${fmt$(num(x.amount))}</div>
         <button class="rm" data-del="${x.id}" aria-label="Delete supply">✕</button>
       </div>`).join(''):`<div class="emptystate"><div class="big">No supplies yet</div></div>`}
@@ -948,6 +1124,7 @@ function renderSupplies(){
     const obj={id:uid(),name,amount:num($('#s-amt').value),date:$('#s-date').value||todayISO()};
     supplies.push(obj);await dbPut('supplies',obj);toast('Supply added');renderSupplies();
   });
+  $$('[data-edit]',$('#view-supplies')).forEach(b=>b.addEventListener('click',()=>editSupplyDialog(b.dataset.edit)));
   $$('[data-del]',$('#view-supplies')).forEach(b=>b.addEventListener('click',async()=>{
     const x=supplies.find(s=>s.id===b.dataset.del);
     const ok=await uiConfirm('Delete Supply',`Delete “${x.name}” (${fmt$(num(x.amount))})?`);
@@ -955,6 +1132,25 @@ function renderSupplies(){
     supplies=supplies.filter(s=>s.id!==b.dataset.del);
     await dbDel('supplies',b.dataset.del);toast('Supply deleted');renderSupplies();
   }));
+}
+function editSupplyDialog(id){
+  const x=supplies.find(s=>s.id===id);if(!x)return;
+  openModal({title:'Edit Supply',bodyHTML:`
+    <div class="field" style="margin-bottom:12px"><label>Name</label>
+      <input id="es-name" value="${esc(x.name)}" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px"></div>
+    <div class="field" style="margin-bottom:12px"><label>Amount ($)</label>
+      <input id="es-amt" type="number" inputmode="decimal" step="0.01" value="${num(x.amount)}" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-family:var(--mono)"></div>
+    <div class="field"><label>Date</label>
+      <input id="es-date" type="date" value="${x.date||todayISO()}" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px"></div>
+  `,actions:[
+    {label:'Cancel',style:'ghost'},
+    {label:'Save',style:'primary',onClick:(ov)=>{
+      const name=$('#es-name',ov).value.trim();
+      if(!name){toast('Name the supply');return false}
+      x.name=name;x.amount=num($('#es-amt',ov).value);x.date=$('#es-date',ov).value||x.date;
+      dbPut('supplies',x).then(()=>{toast('Supply updated');renderSupplies()});
+    }}
+  ],onOpen:ov=>{$('#es-name',ov).focus()}});
 }
 
 /* ================= Render dispatch ================= */
@@ -1080,6 +1276,10 @@ $('#acctchip').addEventListener('click',()=>{if(user)accountDialog()});
   window.addEventListener('online',()=>{if(user)syncNow()});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user)syncNow()});
 })();
+
+// Save any in-progress new-piece draft the instant the app is backgrounded
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&window._draftFlush)window._draftFlush()});
+window.addEventListener('pagehide',()=>{if(window._draftFlush)window._draftFlush()});
 </script>
 </body>
 </html>
