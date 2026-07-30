@@ -89,6 +89,21 @@ nav.tabs button.active{background:var(--card);color:var(--blue);font-weight:600;
 .chips button{font-family:var(--mono);font-size:11.5px;padding:7px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--muted)}
 .chips button.active{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
 .piecelist{display:flex;flex-direction:column;gap:10px}
+.viewtoggle{display:flex;border:1px solid var(--line);border-radius:99px;overflow:hidden;background:var(--card)}
+.viewtoggle button{display:flex;align-items:center;justify-content:center;padding:6px 11px;color:var(--muted)}
+.viewtoggle button.active{background:var(--blue-tint);color:var(--blue)}
+.piecegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(max-width:460px){.piecegrid{grid-template-columns:repeat(2,1fr)}}
+.gcell{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;text-align:left;display:flex;flex-direction:column}
+.gcell:active{transform:scale(.98)}
+.gcell .gph{width:100%;aspect-ratio:1;object-fit:cover;background:var(--blue-tint)}
+.gcell .gph.empty{display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:30px;color:var(--blue)}
+.gcell .gpill{position:absolute;top:7px;left:7px;font-family:var(--mono);font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;padding:3px 7px;border-radius:5px}
+.gcell .gpill.stock{background:var(--amber-tint);color:var(--amber)}
+.gcell .gpill.sold{background:var(--green-tint);color:var(--green)}
+.gcell .gin{padding:8px 9px 10px}
+.gcell .gnm{font-family:var(--serif);font-weight:600;font-size:13px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.5em}
+.gcell .gmoney{font-family:var(--mono);font-size:12.5px;font-weight:600;margin-top:4px}
 .swipewrap{position:relative;border-radius:var(--r);overflow:hidden}
 .swipeactions{position:absolute;inset:0;display:flex;justify-content:flex-end;border-radius:var(--r);overflow:hidden}
 .swipeactions button{width:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;font-family:var(--mono);font-size:9.5px;letter-spacing:.05em}
@@ -362,7 +377,7 @@ async function syncNow(){await pushDirty();await pullAll();render();if(detailId)
 
 /* ================= State ================= */
 let pieces=[],supplies=[];
-let tab='overview',period='all',customFrom='',customTo='',rankMode='category',pieceFilter='all',searchQ='',pieceSort='newest';
+let tab='overview',period='all',customFrom='',customTo='',rankMode='category',pieceFilter='all',searchQ='',pieceSort='newest',pieceView='list';
 let detailId=null,editingId=null,returnTo='pieces';
 
 /* ================= Helpers ================= */
@@ -513,7 +528,6 @@ function renderOverview(){
     {k:'revenue',label:'Revenue',val:fmt$(s.revenue)},
     {k:'furniture',label:'Furniture',val:fmt$(s.furniture)},
     {k:'materials',label:'Materials & Misc',val:fmt$(s.matsMisc)},
-    {k:'inventory',label:'Inventory',val:fmt$(s.invTotal)},
     {k:'pending',label:'Pending Profit',val:fmt$(s.pendingProfit),cls:s.pendingProfit>=0?'pos':'neg'},
     {k:'realized',label:'Realized Profit',val:fmt$(s.realized),cls:s.realized>=0?'pos':'neg'},
     {k:'avgdays',label:'Avg. Time to Sell',val:s.avgDays==null?'—':Math.round(s.avgDays)+'d'},
@@ -705,6 +719,10 @@ function renderPieces(){
     </div>
     <div class="chips">
       ${[['all','ALL'],['stock','IN STOCK'],['sold','SOLD']].map(([k,l])=>`<button data-f="${k}" class="${pieceFilter===k?'active':''}">${l}</button>`).join('')}
+      <div class="viewtoggle">
+        <button data-view="list" class="${pieceView==='list'?'active':''}" aria-label="List view"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></button>
+        <button data-view="grid" class="${pieceView==='grid'?'active':''}" aria-label="Grid view"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
+      </div>
       <select class="sortsel" id="sortsel">
         <option value="newest" ${pieceSort==='newest'?'selected':''}>NEWEST</option>
         <option value="oldest" ${pieceSort==='oldest'?'selected':''}>OLDEST</option>
@@ -712,6 +730,20 @@ function renderPieces(){
         <option value="name" ${pieceSort==='name'?'selected':''}>NAME</option>
       </select>
     </div>
+    ${pieceView==='grid'?`
+    <div class="piecegrid">
+      ${list.length?list.map(p=>{
+        const th=thumbOf(p);
+        const val=p.status==='sold'?fmt$(fullProfit(p)):(p.listingPrice!=null&&p.listingPrice!==''?fmt$(num(p.listingPrice)):fmt$(num(p.purchasePrice)));
+        const cls=p.status==='sold'?(fullProfit(p)>=0?'pos':'neg'):'';
+        return`<button class="gcell" data-open="${p.id}">
+          ${th?`<img class="gph" src="${th}" alt="">`:`<div class="gph empty">${esc((p.name||'?')[0].toUpperCase())}</div>`}
+          <span class="gpill ${p.status==='sold'?'sold':'stock'}">${p.status==='sold'?'Sold':daysBetween(p.purchaseDate,todayISO())+'d'}</span>
+          <div class="gin"><div class="gnm">${esc(p.name)}</div><div class="gmoney ${cls}">${val}</div></div>
+        </button>`;
+      }).join(''):`<div class="card emptystate" style="grid-column:1/-1"><div class="big">${q||pieceFilter!=='all'?'No matches':'No pieces yet'}</div></div>`}
+    </div>`
+    :`
     <div class="piecelist">
       ${list.length?list.map(p=>{
         const th=thumbOf(p);
@@ -731,15 +763,16 @@ function renderPieces(){
           </button>
         </div>`;
       }).join(''):`<div class="card emptystate"><div class="big">${q||pieceFilter!=='all'?'No matches':'No pieces yet'}</div></div>`}
-    </div>
+    </div>`}
   `;
   const si=$('#search');
   si.addEventListener('input',()=>{searchQ=si.value;renderPieces();const s2=$('#search');s2.focus();s2.setSelectionRange(s2.value.length,s2.value.length)});
   $$('.chips button',$('#view-pieces')).forEach(b=>b.addEventListener('click',()=>{pieceFilter=b.dataset.f;renderPieces()}));
+  $$('.viewtoggle button',$('#view-pieces')).forEach(b=>b.addEventListener('click',()=>{pieceView=b.dataset.view;metaPut({id:'pieceView',value:pieceView});renderPieces()}));
   $('#sortsel').addEventListener('change',e=>{pieceSort=e.target.value;renderPieces()});
   $$('[data-open]',$('#view-pieces')).forEach(b=>b.addEventListener('click',e=>{
     const wrap=b.closest('.swipewrap');
-    if(wrap._open){closeSwipe(wrap);return}
+    if(wrap&&wrap._open){closeSwipe(wrap);return}
     showDetail(b.dataset.open,'pieces');
   }));
   $$('[data-qsold]',$('#view-pieces')).forEach(b=>b.addEventListener('click',()=>markSoldDialog(b.dataset.qsold)));
@@ -1233,6 +1266,7 @@ $('#acctchip').addEventListener('click',()=>{if(user)accountDialog()});
     await openDB();
     pieces=await dbAll('pieces');
     supplies=await dbAll('supplies');
+    const vpref=await metaGet('pieceView');if(vpref&&vpref.value)pieceView=vpref.value;
   }catch(e){
     console.error('Storage failed to open',e);
     toast('Storage unavailable — data won’t persist');
