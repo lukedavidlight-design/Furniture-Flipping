@@ -411,12 +411,14 @@ function stats(){
   const supTotal=sup.reduce((s,x)=>s+num(x.amount),0); // log only, not in totals
   const inv=pieces.filter(p=>p.status!=='sold'&&inPeriod(p.purchaseDate));
   const invTotal=inv.reduce((s,p)=>s+fullCost(p),0);
+  const listedForSale=inv.filter(p=>p.listingPrice!=null&&p.listingPrice!=='');
+  const pendingProfit=listedForSale.reduce((s,p)=>s+(num(p.listingPrice)-fullCost(p)),0);
   const realized=sold.reduce((s,p)=>s+fullProfit(p),0);
   const withDates=sold.filter(p=>p.purchaseDate&&p.saleDate);
   const avgDays=withDates.length?withDates.reduce((s,p)=>s+daysBetween(p.purchaseDate,p.saleDate),0)/withDates.length:null;
   const hrs=sold.reduce((s,p)=>s+hoursOf(p),0);
   const pph=hrs>0?realized/hrs:null;
-  return{sold,bought,sup,inv,revenue,furniture,matsMisc,costs,supTotal,invTotal,realized,avgDays,hrs,pph,net:revenue-costs};
+  return{sold,bought,sup,inv,listedForSale,pendingProfit,revenue,furniture,matsMisc,costs,supTotal,invTotal,realized,avgDays,hrs,pph,net:revenue-costs};
 }
 
 /* ================= Tabs / routing ================= */
@@ -512,6 +514,7 @@ function renderOverview(){
     {k:'furniture',label:'Furniture',val:fmt$(s.furniture)},
     {k:'materials',label:'Materials & Misc',val:fmt$(s.matsMisc)},
     {k:'inventory',label:'Inventory',val:fmt$(s.invTotal)},
+    {k:'pending',label:'Pending Profit',val:fmt$(s.pendingProfit),cls:s.pendingProfit>=0?'pos':'neg'},
     {k:'realized',label:'Realized Profit',val:fmt$(s.realized),cls:s.realized>=0?'pos':'neg'},
     {k:'avgdays',label:'Avg. Time to Sell',val:s.avgDays==null?'—':Math.round(s.avgDays)+'d'},
     {k:'pph',label:'Profit / Hour',val:s.pph==null?'—':fmt$(s.pph),cls:s.pph!=null?(s.pph>=0?'pos':'neg'):''}
@@ -632,7 +635,7 @@ function monthlyChartHTML(){
 
 function openBreakdown(kind){
   const s=stats();
-  const titles={net:'Net Cash Flow',revenue:'Revenue',furniture:'Furniture Purchases',materials:'Materials & Misc',inventory:'Unsold Inventory',realized:'Realized Profit',avgdays:'Time to Sell',pph:'Profit per Hour'};
+  const titles={net:'Net Cash Flow',revenue:'Revenue',furniture:'Furniture Purchases',materials:'Materials & Misc',inventory:'Unsold Inventory',pending:'Pending Profit',realized:'Realized Profit',avgdays:'Time to Sell',pph:'Profit per Hour'};
   let rows=[];
   const pieceRow=(p,amt,sub,cls='')=>`<button class="bd-row" data-piece="${p.id}">
     <div class="nm">${esc(p.name)}<span class="sub">${esc(sub)}</span></div>
@@ -646,6 +649,7 @@ function openBreakdown(kind){
   else if(kind==='furniture'){rows=s.bought.map(p=>pieceRow(p,fmt$(num(p.purchasePrice)),'Bought '+fmtDate(p.purchaseDate)));}
   else if(kind==='materials'){rows=s.bought.filter(p=>matTotal(p)+num(p.miscExpenses)>0).map(p=>pieceRow(p,fmt$(matTotal(p)+num(p.miscExpenses)),(p.materials||[]).map(m=>m.name).join(', ')||'Misc'));}
   else if(kind==='inventory'){rows=s.inv.map(p=>pieceRow(p,fmt$(fullCost(p)),'In stock since '+fmtDate(p.purchaseDate)));}
+  else if(kind==='pending'){rows=s.listedForSale.map(p=>{const pp=num(p.listingPrice)-fullCost(p);return pieceRow(p,fmt$(pp),'Listed '+fmt$(num(p.listingPrice))+' − '+fmt$(fullCost(p))+' cost',pp>=0?'pos':'neg')});}
   else if(kind==='realized'){rows=s.sold.map(p=>pieceRow(p,fmt$(fullProfit(p)),fmt$(num(p.salePrice))+' − '+fmt$(fullCost(p))+' cost',fullProfit(p)>=0?'pos':'neg'));}
   else if(kind==='avgdays'){rows=s.sold.filter(p=>p.purchaseDate&&p.saleDate).map(p=>pieceRow(p,daysBetween(p.purchaseDate,p.saleDate)+'d',fmtDate(p.purchaseDate)+' → '+fmtDate(p.saleDate)));}
   else if(kind==='pph'){rows=s.sold.map(p=>{const h=hoursOf(p);return pieceRow(p,h>0?fmt$(fullProfit(p)/h)+'/hr':'—',h.toFixed(1)+' hrs · '+fmt$(fullProfit(p))+' profit',h>0&&fullProfit(p)/h>=0?'pos':'')});}
