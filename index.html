@@ -332,10 +332,21 @@ async function dbPut(store,obj){
   if(CLOUD_ON&&user)pushOne(store,obj);
 }
 async function dbDel(store,id){
+  /* remember the delete until the cloud confirms it */
+  if(CLOUD_ON)await metaPut({id:'del:'+store+':'+id,store,rowId:id});
   await idbDel(store,id);
-  if(CLOUD_ON&&user){
-    try{await sb.from(store).delete().eq('id',id).eq('user_id',user.id)}
-    catch(e){console.warn('cloud delete failed',e)}
+  await pushDeletes();
+}
+const idbGet=(store,id)=>new Promise(res=>{const t=_db.transaction(store).objectStore(store).get(id);t.onsuccess=()=>res(t.result||null);t.onerror=()=>res(null)});
+async function pendingDeletes(){return (await idbAll('meta')).filter(m=>String(m.id).startsWith('del:'))}
+async function pushDeletes(){
+  if(!(CLOUD_ON&&user))return;
+  for(const d of await pendingDeletes()){
+    try{
+      const {error}=await sb.from(d.store).delete().eq('id',d.rowId).eq('user_id',user.id);
+      if(error)throw error;
+      await metaDel(d.id);
+    }catch(e){console.warn('cloud delete failed — will retry',e);setSync('off')}
   }
 }
 async function pushOne(store,obj){
@@ -344,12 +355,16 @@ async function pushOne(store,obj){
     const {_dirty,...clean}=obj;
     const {error}=await sb.from(store).upsert({id:obj.id,user_id:user.id,updated_at:new Date(obj.updatedAt||Date.now()).toISOString(),data:clean});
     if(error)throw error;
-    delete obj._dirty;await idbPut(store,obj);
+    /* only mark clean if it was not edited or deleted while uploading */
+    const cur=await idbGet(store,obj.id);
+    if(cur&&cur.updatedAt===obj.updatedAt){delete cur._dirty;await idbPut(store,cur)}
     setSync('ok');
+    await pushDeletes();
   }catch(e){console.warn('cloud push failed — will retry',e);setSync('off')}
 }
 async function pushDirty(){
   if(!(CLOUD_ON&&user))return;
+  await pushDeletes();
   for(const store of ['pieces','supplies']){
     const all=await idbAll(store);
     for(const o of all)if(o._dirty)await pushOne(store,o);
@@ -360,17 +375,21 @@ async function pullAll(){
   setSync('syncing');
   try{
     for(const store of ['pieces','supplies']){
+      const before=await pendingDeletes();
       const {data,error}=await sb.from(store).select('data').eq('user_id',user.id);
       if(error)throw error;
       const rows=(data||[]).map(r=>r.data);
       // replace local cache with cloud truth
       const existing=await idbAll(store);
       for(const o of existing)if(!o._dirty)await idbDel(store,o.id);
-      for(const o of rows)await idbPut(store,o);
+      const gone=new Set([...before,...await pendingDeletes()].filter(d=>d.store===store).map(d=>d.rowId));
+      const unsent=new Set((await idbAll(store)).filter(o=>o._dirty).map(o=>o.id));
+      for(const o of rows)if(!gone.has(o.id)&&!unsent.has(o.id))await idbPut(store,o);
     }
     pieces=await idbAll('pieces');
     supplies=await idbAll('supplies');
-    setSync('ok');
+    const waiting=(await pendingDeletes()).length||[...pieces,...supplies].some(o=>o._dirty);
+    setSync(waiting?'off':'ok');
   }catch(e){console.warn('cloud pull failed',e);setSync('off')}
 }
 async function syncNow(){await pushDirty();await pullAll();render();if(detailId)renderDetail()}
@@ -561,6 +580,7 @@ function renderOverview(){
         <div class="val ${t.cls||''}">${t.val}</div>
       </button>`).join('')}
     </div>
+    ${agingHTML()}
     ${monthlyChartHTML()}
     <div class="section-h">
       <h2>Profit by ${rankMode==='category'?'Category':'Source'}</h2>
@@ -611,6 +631,17 @@ function customRangeDialog(){
       customFrom=f;customTo=t;period='custom';renderOverview();
     }}
   ],onOpen:ov=>{$('#cr-from',ov).focus()}});
+}
+
+function agingHTML(){
+  const old=pieces.filter(p=>p.status!=='sold'&&p.purchaseDate)
+    .map(p=>({p,d:daysBetween(p.purchaseDate,todayISO())}))
+    .filter(x=>x.d>=30).sort((a,b)=>b.d-a.d);
+  if(!old.length)return'';
+  return`<div class="section-h"><h2>Time to Reprice?</h2></div>
+    <div class="card" style="padding:2px 16px;margin-bottom:16px">${old.map(({p,d})=>`<button class="bd-row" data-piece="${p.id}">
+      <span class="nm">${esc(p.name)}<span class="sub">${p.listingPrice!=null&&p.listingPrice!==''?'Listed '+fmt$(num(p.listingPrice)):'Not listed'}</span></span>
+      <span class="amt" style="color:var(${d>=60?'--red':'--amber'})">${d}d</span></button>`).join('')}</div>`;
 }
 
 function monthlyChartHTML(){
